@@ -212,6 +212,20 @@ func (l *LibraryService) runSyncJob(jobCtx context.Context, cancel context.Cance
 	}
 
 	// Auth/fetch succeeded: cache the credentials for this session.
+	if snapshot == nil {
+		// A fetcher that returns no snapshot and no error is a contract bug;
+		// record a failure instead of panicking.
+		slog.Error("fetch returned no snapshot", "job_id", job.JobID)
+		bg := context.Background()
+		if _, e := l.store.ReplaceSourceSnapshot(bg, sourceID, store.LibraryOutcomeFailed, &now, "the sync could not read the library", nil); e != nil {
+			slog.Error("record failed snapshot", "source_id", sourceID, "err", e)
+		}
+		if e := l.store.CompleteJob(bg, job.JobID, store.JobStateFailed, "the sync could not read the library"); e != nil {
+			slog.Error("complete sync job (failed)", "source_id", sourceID, "job_id", job.JobID, "err", e)
+		}
+		done <- syncResult{err: status.Errorf(codes.Internal, "the sync could not read the library")}
+		return
+	}
 	l.session.creds.Put(job.UserID, creds)
 
 	// A cancel that arrived during the fetch window (before the first page or
