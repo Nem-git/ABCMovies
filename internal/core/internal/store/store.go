@@ -25,6 +25,10 @@ type LibrarySyncState = sqlite.LibrarySyncState
 type LibraryListResult = sqlite.LibraryListResult
 type Job = sqlite.Job
 
+// ErrSyncInFlight is returned when a second sync job is started for a source
+// that already has one running.
+var ErrSyncInFlight = sqlite.ErrSyncInFlight
+
 // Library proto-free mapped values re-exported for core.
 const (
 	LibraryOutcomeSuccess     = sqlite.LibraryOutcomeSuccess
@@ -37,6 +41,11 @@ const (
 	JobStatePartial           = sqlite.JobStatePartial
 	JobStateFailed            = sqlite.JobStateFailed
 	JobStateInterrupted       = sqlite.JobStateInterrupted
+	JobStateCancelled         = sqlite.JobStateCancelled
+	JobPhaseConnecting        = sqlite.JobPhaseConnecting
+	JobPhaseFetching          = sqlite.JobPhaseFetching
+	JobPhaseStoring           = sqlite.JobPhaseStoring
+	JobPhaseDone              = sqlite.JobPhaseDone
 
 	LibraryTitleKindMovie  = sqlite.LibraryTitleKindMovie
 	LibraryTitleKindSeries = sqlite.LibraryTitleKindSeries

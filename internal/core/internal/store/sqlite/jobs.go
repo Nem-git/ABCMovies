@@ -14,16 +14,27 @@ import (
 // Job kinds. Only sync exists today; downloads (Later) would add one.
 const JobKindSync = "sync"
 
-// Job states. Proto-free integers; the core maps these to nothing in Build 1
-// (jobs are never exposed over gRPC in ticket A). `succeeded`, `partial`, and
-// `failed` mirror LibraryOutcome* so a completed sync job and its source
-// freshness state say the same thing.
+// Job states. Proto-free integers; the core maps these to SyncJobState in
+// Build 1 (jobs are exposed over gRPC as of ticket B). `succeeded`,
+// `partial`, and `failed` mirror LibraryOutcome*; `cancelled` is recorded
+// when the user stops the job before the snapshot is written; `interrupted`
+// means the instance restarted mid-job.
 const (
 	JobStateRunning     int32 = 1
 	JobStateSucceeded   int32 = 2
 	JobStatePartial     int32 = 3
 	JobStateFailed      int32 = 4
 	JobStateInterrupted int32 = 5
+	JobStateCancelled   int32 = 6
+)
+
+// Job phases. Matches SyncJobPhase in the contract.
+const (
+	JobPhaseUnspecified int32 = 0
+	JobPhaseConnecting  int32 = 1
+	JobPhaseFetching    int32 = 2
+	JobPhaseStoring     int32 = 3
+	JobPhaseDone        int32 = 4
 )
 
 const jobDetailMaxLength = 256
@@ -31,17 +42,25 @@ const jobDetailMaxLength = 256
 // Job is a unit of long-running work. It never holds credentials or linked
 // access secrets; Detail is user-facing copy and must be safe/actionable.
 // In-flight state is durable so the store can tell, at the next startup,
-// whether a job died with the previous process.
+// whether a job died with the previous process. Total is -1 while the
+// expected item count is unknown (e.g. before the first fetch page returns).
 type Job struct {
 	JobID     string
 	Kind      string
 	UserID    string
 	SourceID  string
 	State     int32
+	Phase     int32
+	Fetched   int32 // items seen so far, including skipped
+	Total     int32 // expected items; -1 while unknown
 	StartedAt time.Time
 	UpdatedAt time.Time
 	Detail    string
 }
+
+// ErrSyncInFlight is returned by CreateJobUnlessRunning when another job of
+// the kind is already running for the source.
+var ErrSyncInFlight = fmt.Errorf("another sync job is already running for this source")
 
 func newJobID() (string, error) {
 	id := make([]byte, 16)
@@ -51,11 +70,34 @@ func newJobID() (string, error) {
 	return "job_" + hex.EncodeToString(id), nil
 }
 
-// CreateJob records a new job in state running. The caller must complete it
-// via CompleteJob; otherwise the job is swept to interrupted at the next
-// startup. Failure to create a job means the caller should not start the
-// work — an untracked long-running operation is worse than a rejected one.
+// CreateJob records a new job in state running (phase connecting). The caller
+// must complete it via CompleteJob; otherwise the job is swept to interrupted
+// at the next startup. Failure to create a job means the caller should not
+// start the work — an untracked long-running operation is worse than a
+// rejected one.
 func (s *Store) CreateJob(ctx context.Context, kind, userID, sourceID string) (*Job, error) {
+	return s.createJob(ctx, kind, userID, sourceID, nil)
+}
+
+// CreateJobUnlessRunning is CreateJob with a per-source exclusion guard: a
+// second job of the same kind for the same source is rejected with
+// ErrSyncInFlight. The check and the insert happen in one transaction.
+func (s *Store) CreateJobUnlessRunning(ctx context.Context, kind, userID, sourceID string) (*Job, error) {
+	return s.createJob(ctx, kind, userID, sourceID, func(tx *sql.Tx) error {
+		var running int
+		if err := tx.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM jobs WHERE kind = ? AND source_id = ? AND state = ?`,
+			strings.TrimSpace(kind), strings.TrimSpace(sourceID), JobStateRunning).Scan(&running); err != nil {
+			return fmt.Errorf("check running jobs: %w", err)
+		}
+		if running > 0 {
+			return ErrSyncInFlight
+		}
+		return nil
+	})
+}
+
+func (s *Store) createJob(ctx context.Context, kind, userID, sourceID string, guard func(tx *sql.Tx) error) (*Job, error) {
 	kind = strings.TrimSpace(kind)
 	userID = strings.TrimSpace(userID)
 	sourceID = strings.TrimSpace(sourceID)
@@ -65,31 +107,51 @@ func (s *Store) CreateJob(ctx context.Context, kind, userID, sourceID string) (*
 	if kind != JobKindSync {
 		return nil, fmt.Errorf("unsupported job kind %q", kind)
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("insert job: begin: %w", err)
+	}
+	if guard != nil {
+		if err := guard(tx); err != nil {
+			_ = tx.Rollback()
+			if err == ErrSyncInFlight {
+				return nil, err
+			}
+			return nil, fmt.Errorf("insert job: %w", err)
+		}
+	}
 	now := time.Now().UTC()
 	for attempts := 0; attempts < 3; attempts++ {
 		id, err := newJobID()
 		if err != nil {
-			return nil, fmt.Errorf("generate job id: %w", err)
+			_ = tx.Rollback()
+			return nil, fmt.Errorf("insert job: generate id: %w", err)
 		}
-		_, err = s.db.ExecContext(ctx,
-			`INSERT INTO jobs (job_id, kind, user_id, source_id, state, started_at, updated_at, detail)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, '')`,
-			id, kind, userID, sourceID, JobStateRunning, now, now)
+		_, err = tx.ExecContext(ctx,
+			`INSERT INTO jobs (job_id, kind, user_id, source_id, state, phase, fetched, total, started_at, updated_at, detail)
+			 VALUES (?, ?, ?, ?, ?, ?, 0, -1, ?, ?, '')`,
+			id, kind, userID, sourceID, JobStateRunning, JobPhaseConnecting, now, now)
 		if err == nil {
-			return &Job{JobID: id, Kind: kind, UserID: userID, SourceID: sourceID, State: JobStateRunning, StartedAt: now, UpdatedAt: now}, nil
+			if err := tx.Commit(); err != nil {
+				return nil, fmt.Errorf("insert job: commit: %w", err)
+			}
+			return &Job{JobID: id, Kind: kind, UserID: userID, SourceID: sourceID, State: JobStateRunning, Phase: JobPhaseConnecting, Fetched: 0, Total: -1, StartedAt: now, UpdatedAt: now}, nil
 		}
 		if !isUniqueConstraint(err) {
+			_ = tx.Rollback()
 			return nil, fmt.Errorf("insert job: %w", err)
 		}
 	}
+	_ = tx.Rollback()
 	return nil, fmt.Errorf("insert job: exhausted id retries")
 }
 
-// CompleteJob records the terminal state of a job. detail is trimmed and
-// hard-truncated (it is user-facing copy; callers pass already-safe strings).
+// CompleteJob records the terminal state of a job and moves it to phase done.
+// detail is trimmed and hard-truncated (it is user-facing copy; callers pass
+// already-safe strings).
 func (s *Store) CompleteJob(ctx context.Context, jobID string, state int32, detail string) error {
 	switch state {
-	case JobStateSucceeded, JobStatePartial, JobStateFailed, JobStateInterrupted:
+	case JobStateSucceeded, JobStatePartial, JobStateFailed, JobStateInterrupted, JobStateCancelled:
 	default:
 		return fmt.Errorf("invalid terminal job state %d", state)
 	}
@@ -98,8 +160,8 @@ func (s *Store) CompleteJob(ctx context.Context, jobID string, state int32, deta
 		detail = detail[:jobDetailMaxLength]
 	}
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE jobs SET state = ?, updated_at = ?, detail = ? WHERE job_id = ?`,
-		state, time.Now().UTC(), detail, jobID)
+		`UPDATE jobs SET state = ?, phase = ?, updated_at = ?, detail = ? WHERE job_id = ?`,
+		state, JobPhaseDone, time.Now().UTC(), detail, jobID)
 	if err != nil {
 		return fmt.Errorf("complete job: %w", err)
 	}
@@ -109,23 +171,94 @@ func (s *Store) CompleteJob(ctx context.Context, jobID string, state int32, deta
 	return nil
 }
 
+// GetJob returns a job by id, or ErrNotFound.
+func (s *Store) GetJob(ctx context.Context, jobID string) (*Job, error) {
+	j := &Job{}
+	var err error
+	if err = s.db.QueryRowContext(ctx,
+		`SELECT job_id, kind, user_id, source_id, state, phase, fetched, total, started_at, updated_at, detail
+		   FROM jobs WHERE job_id = ?`, strings.TrimSpace(jobID)).
+		Scan(&j.JobID, &j.Kind, &j.UserID, &j.SourceID, &j.State, &j.Phase, &j.Fetched, &j.Total, &j.StartedAt, &j.UpdatedAt, &j.Detail); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("get job: %w", err)
+	}
+	return j, nil
+}
+
+// UpdateJobProgress records an in-flight phase/count. It does nothing for
+// jobs that already reached a terminal state (a late progress update from a
+// racing fetch must not resurrect or muddle a finished job).
+func (s *Store) UpdateJobProgress(ctx context.Context, jobID string, phase, fetched, total int32) error {
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE jobs SET phase = ?, fetched = ?, total = ?, updated_at = ? WHERE job_id = ? AND state = ?`,
+		phase, fetched, total, time.Now().UTC(), jobID, JobStateRunning)
+	if err != nil {
+		return fmt.Errorf("update job progress: %w", err)
+	}
+	return nil
+}
+
 // LatestSyncJob returns the most recent sync job for a source, or ErrNotFound
-// if none exists. Used by tests and (later) by the status surface for ticket B.
+// if none exists. Used by tests and the status surface for ticket B.
 func (s *Store) LatestSyncJob(ctx context.Context, sourceID string) (*Job, error) {
 	j := &Job{}
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT job_id, kind, user_id, source_id, state, started_at, updated_at, detail
+	var err error
+	if err = s.db.QueryRowContext(ctx,
+		`SELECT job_id, kind, user_id, source_id, state, phase, fetched, total, started_at, updated_at, detail
 		   FROM jobs
 		  WHERE kind = ? AND source_id = ?
 		  ORDER BY started_at DESC, job_id DESC
 		  LIMIT 1`, JobKindSync, strings.TrimSpace(sourceID)).
-		Scan(&j.JobID, &j.Kind, &j.UserID, &j.SourceID, &j.State, &j.StartedAt, &j.UpdatedAt, &j.Detail); err != nil {
+		Scan(&j.JobID, &j.Kind, &j.UserID, &j.SourceID, &j.State, &j.Phase, &j.Fetched, &j.Total, &j.StartedAt, &j.UpdatedAt, &j.Detail); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, fmt.Errorf("latest sync job: %w", err)
 	}
 	return j, nil
+}
+
+// ensureJobsColumns adds columns to the jobs table that were introduced
+// after it was created. Idempotent: PRAGMA table_info tells us what exists,
+// only missing columns are added. (No migrate-on-upgrade in Build 1, so this
+// is the whole migration story for existing databases.)
+func ensureJobsColumns(ctx context.Context, db *sql.DB) error {
+	rows, err := db.QueryContext(ctx, `PRAGMA table_info(jobs)`)
+	if err != nil {
+		return fmt.Errorf("inspect jobs table: %w", err)
+	}
+	have := map[string]bool{}
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("inspect jobs column: %w", err)
+		}
+		have[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("inspect jobs table: %w", err)
+	}
+	_ = rows.Close()
+	add := []struct{ name, ddl string }{
+		{"phase", `ALTER TABLE jobs ADD COLUMN phase INTEGER NOT NULL DEFAULT 0`},
+		{"fetched", `ALTER TABLE jobs ADD COLUMN fetched INTEGER NOT NULL DEFAULT 0`},
+		{"total", `ALTER TABLE jobs ADD COLUMN total INTEGER NOT NULL DEFAULT -1`},
+	}
+	for _, c := range add {
+		if have[c.name] {
+			continue
+		}
+		if _, err := db.ExecContext(ctx, c.ddl); err != nil {
+			return fmt.Errorf("migrate jobs column %q: %w", c.name, err)
+		}
+	}
+	return nil
 }
 
 // interruptOrphanedDetail is the safe, actionable copy recorded on jobs swept

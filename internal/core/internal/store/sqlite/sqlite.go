@@ -102,6 +102,9 @@ CREATE TABLE IF NOT EXISTS jobs (
     user_id    TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
     source_id  TEXT NOT NULL REFERENCES sources(source_id) ON DELETE CASCADE,
     state      INTEGER NOT NULL,
+    phase      INTEGER NOT NULL DEFAULT 0,
+    fetched    INTEGER NOT NULL DEFAULT 0,
+    total      INTEGER NOT NULL DEFAULT -1,
     started_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
     detail     TEXT NOT NULL DEFAULT ''
@@ -130,9 +133,11 @@ type Store struct {
 }
 
 // Open opens (and migrates) the store at path.
-
-// Store wraps the SQLite database.
-// Open opens (and migrates) the store at path.
+//
+// Build 1 has no migrate-on-upgrade (REQ-OPS-01): the schema is applied with
+// CREATE TABLE IF NOT EXISTS, which only helps fresh databases. Columns added
+// to jobs after its initial creation are added here with idempotent ALTERs,
+// guarded by PRAGMA table_info — so even pre-A Stores open cleanly.
 func Open(path string) (*Store, error) {
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -144,6 +149,10 @@ func Open(path string) (*Store, error) {
 	if _, err := db.ExecContext(context.Background(), schema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	if err := ensureJobsColumns(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
 	}
 	s := &Store{db: db}
 	// Best-effort cleanup of expired sessions on startup.
