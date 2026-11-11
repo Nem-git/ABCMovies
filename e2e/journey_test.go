@@ -792,6 +792,9 @@ type mockJellyfin struct {
 
 	items     []string
 	failItems bool
+	// hangItems, if non-nil, blocks the /Items handler until the channel is
+	// closed (or the request is cancelled) — for testing in-flight syncs.
+	hangItems chan struct{}
 }
 
 func newMockJellyfin(t *testing.T, systemID, serverName, version string) *mockJellyfin {
@@ -830,6 +833,13 @@ func newMockJellyfin(t *testing.T, systemID, serverName, version string) *mockJe
 			w.WriteHeader(http.StatusServiceUnavailable)
 			fmt.Fprint(w, `{"Message":"upstream unavailable"}`)
 			return
+		}
+		if m.hangItems != nil {
+			select {
+			case <-m.hangItems:
+			case <-r.Context().Done():
+				return
+			}
 		}
 		q := r.URL.Query()
 		if q.Get("includeItemTypes") != "Movie,Series" || q.Get("fields") != "Overview" {
