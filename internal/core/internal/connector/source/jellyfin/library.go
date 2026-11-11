@@ -65,6 +65,11 @@ func (c *Client) FetchLibrary(ctx context.Context, endpoint string, creds Creden
 	pageSize := int32(libraryPageSize)
 	total := int32(-1)
 	snapshot := &LibrarySnapshot{}
+	// Report the fetch starting before the first page lands so progress and
+	// phase are honest while page 1 is in flight.
+	if onProgress != nil {
+		onProgress(0, -1)
+	}
 	for page := int32(0); ; page++ {
 		result, err := c.fetchLibraryPage(ctx, endpoint, token, userID, page, pageSize)
 		if err != nil {
