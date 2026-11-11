@@ -31,6 +31,8 @@
             </div>
           </fieldset>
           <button type="submit">Sync now</button>
+          <button type="button" class="cancelSyncButton" hidden data-source-id="{{.SourceID}}">Cancel sync</button>
+          <p class="syncStatus" data-source-id="{{.SourceID}}" role="status" aria-live="polite"></p>
         </form>
         {{if eq .SourceID $.SyncSourceID}}<p class="error" role="alert">{{$.SyncError}}</p>{{end}}
       </details>
@@ -80,7 +82,12 @@
 </section>
 <script>
 (function () {
+  var pollTimers = {};
   document.querySelectorAll('.syncForm').forEach((form) => {
+    const sourceID = form.getAttribute('data-source-id');
+    const status = form.querySelector('.syncStatus');
+    const cancelButton = form.querySelector('.cancelSyncButton');
+    const submitButton = form.querySelector('button[type="submit"]');
     const panels = form.querySelectorAll('[data-cred-panel]');
     function show(type) {
       panels.forEach((panel) => {
@@ -92,13 +99,119 @@
     });
     const checked = form.querySelector('input[name="cred_type"]:checked');
     show((checked && checked.value) || 'password');
-    form.addEventListener('submit', () => {
-      // Sync blocks the form POST; prevent a double submit and say so.
-      const btn = form.querySelector('button[type="submit"]');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'Syncing…';
+
+    function setStatus(text, isError) {
+      status.textContent = text;
+      status.classList.toggle('error', !!isError);
+    }
+    function phaseText(job) {
+      switch (job.phase) {
+        case 'connecting':
+          return 'Connecting…';
+        case 'fetching':
+          return job.total > 0
+            ? 'Fetching — ' + job.fetched + ' of ' + job.total + ' titles…'
+            : 'Fetching — ' + job.fetched + ' titles…';
+        case 'storing':
+          return 'Storing the snapshot…';
+        case 'done':
+          return '';
+        default:
+          return 'Syncing…';
       }
+    }
+    function stopPolling() {
+      if (pollTimers[sourceID]) {
+        clearInterval(pollTimers[sourceID]);
+        delete pollTimers[sourceID];
+      }
+    }
+    function onTerminal(job) {
+      stopPolling();
+      if (job.state === 'cancelled') {
+        setStatus(job.detail || 'Sync cancelled — the prior library was kept.', false);
+        submitButton.disabled = false;
+        submitButton.textContent = 'Sync now';
+        cancelButton.hidden = true;
+        return; // keep the page usable without a full reload
+      }
+      // success/partial/failed/interrupted: reload to show fresh state.
+      window.location.reload();
+    }
+    function poll(jobID) {
+      fetch('/api/library/jobs/' + encodeURIComponent(jobID), {credentials: 'same-origin'})
+        .then((resp) => (resp.ok ? resp.json() : Promise.reject(resp)))
+        .then((job) => {
+          setStatus(phaseText(job), false);
+          if (job.state === 'running') {
+            return;
+          }
+          onTerminal(job);
+        })
+        .catch(() => {
+          // Lost contact: stop polling; the detail line says where it got to.
+          stopPolling();
+          setStatus('Lost contact with the server. Reload to see the latest state.', true);
+          submitButton.disabled = false;
+          submitButton.textContent = 'Sync now';
+          cancelButton.hidden = true;
+        });
+    }
+
+    cancelButton.addEventListener('click', () => {
+      const jobID = cancelButton.getAttribute('data-job-id');
+      cancelButton.disabled = true;
+      fetch('/api/library/jobs/' + encodeURIComponent(jobID) + '/cancel', {method: 'POST', credentials: 'same-origin'})
+        .catch(() => { setStatus('Could not cancel — check the server.', true); });
+    });
+
+    form.addEventListener('submit', (e) => {
+      // No-JS path: untouched — native POST, blocking form.
+      if (!window.fetch) return;
+      e.preventDefault();
+      const credType = form.querySelector('input[name="cred_type"]:checked').value;
+      const credentials = {};
+      if (credType === 'api_key') {
+        const key = form.querySelector('input[name="api_key"]').value.trim();
+        if (key) credentials.api_key = key;
+      } else {
+        credentials.username = form.querySelector('input[name="username"]').value.trim();
+        credentials.password = form.querySelector('input[name="password"]').value;
+      }
+      submitButton.disabled = true;
+      submitButton.textContent = 'Syncing…';
+      cancelButton.hidden = true;
+      setStatus('Connecting…', false);
+      fetch('/api/library/source/' + encodeURIComponent(sourceID) + '/sync', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: JSON.stringify({credentials: credentials, wait: false}),
+      })
+        .then((resp) => {
+          if (resp.status === 202) return resp.json();
+          return resp.json().then((body) => Promise.reject({status: resp.status, body: body}));
+        })
+        .then((job) => {
+          cancelButton.hidden = false;
+          cancelButton.setAttribute('data-job-id', job.job_id);
+          cancelButton.disabled = false;
+          cancelButton.textContent = 'Cancel sync';
+          stopPolling();
+          pollTimers[sourceID] = setInterval(() => poll(job.job_id), 1500);
+          poll(job.job_id);
+        })
+        .catch((err) => {
+          const msg = err && err.body && err.body.error ? err.body.error : 'The sync could not be started. Check the credentials and try again.';
+          if (err && err.status === 422) {
+            // A sync is already running: poll its status instead of starting another.
+            setStatus('A sync is already running for this source.', true);
+          } else {
+            setStatus(msg, true);
+          }
+          submitButton.disabled = false;
+          submitButton.textContent = 'Sync now';
+        });
     });
   });
 })();
