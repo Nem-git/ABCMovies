@@ -18,9 +18,26 @@ import (
 type fakeFetcher struct {
 	snapshot *jellyfin.LibrarySnapshot
 	err      *jellyfin.Error
+
+	// progress, if set, drives the onProgress callback used to simulate paged
+	// fetches and to observe progress updates from tests.
+	progress []progressUpdate
 }
 
-func (f fakeFetcher) FetchLibrary(_ context.Context, _ string, _ jellyfin.Credentials) (*jellyfin.LibrarySnapshot, *jellyfin.Error) {
+type progressUpdate struct {
+	fetched, total int32
+}
+
+func (f fakeFetcher) FetchLibrary(_ context.Context, _ string, _ jellyfin.Credentials, onProgress func(fetched, total int32)) (*jellyfin.LibrarySnapshot, *jellyfin.Error) {
+	if onProgress != nil {
+		for _, p := range f.progress {
+			onProgress(p.fetched, p.total)
+		}
+		if len(f.progress) == 0 && f.snapshot != nil {
+			total := int32(len(f.snapshot.Items) + f.snapshot.Skipped)
+			onProgress(total, total)
+		}
+	}
 	return f.snapshot, f.err
 }
 

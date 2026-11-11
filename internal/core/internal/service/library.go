@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -31,13 +32,21 @@ type LibraryService struct {
 	fetcher    libraryFetcher
 	authorizer playbackAuthorizer
 	session    *SessionState
+
+	// jobs tracks cancel functions for in-flight sync jobs, keyed by job id.
+	// Registered before the runner goroutine starts; removed when it ends.
+	jobsMu sync.Mutex
+	jobs   map[string]context.CancelFunc
 }
 
 // libraryFetcher is the dependency used to pull a library snapshot from a
 // source during sync. Tests inject a fake; production uses the Jellyfin
 // connector (NewLibraryService wires it).
 type libraryFetcher interface {
-	FetchLibrary(ctx context.Context, endpoint string, creds jellyfin.Credentials) (*jellyfin.LibrarySnapshot, *jellyfin.Error)
+	// FetchLibrary pulls the source's library titles. onProgress, if non-nil,
+	// receives (fetched, total) after each page; total is -1 until the first
+	// page reports it (item count from the upstream TotalRecordCount).
+	FetchLibrary(ctx context.Context, endpoint string, creds jellyfin.Credentials, onProgress func(fetched, total int32)) (*jellyfin.LibrarySnapshot, *jellyfin.Error)
 }
 
 // NewLibraryService returns a LibraryService backed by the store and the
@@ -56,31 +65,62 @@ func NewLibraryServiceWithFetcher(s *store.Store, fetcher libraryFetcher, sv *Se
 		fetcher:    fetcher,
 		authorizer: jellyfin.NewClient(),
 		session:    sv,
+		jobs:       map[string]context.CancelFunc{},
 	}
 }
 
-// SyncSource refreshes a source's library snapshot using transient credentials.
-func (l *LibraryService) SyncSource(ctx context.Context, req *libraryv1.SyncSourceRequest) (*libraryv1.SyncSourceResponse, error) {
+// registerJob parks the job's cancel function; unregisterJob removes it when
+// the runner goroutine finishes. cancelJob reports whether the job was found
+// in the registry (always true for a running job in this process).
+func (l *LibraryService) registerJob(jobID string, cancel context.CancelFunc) {
+	l.jobsMu.Lock()
+	l.jobs[jobID] = cancel
+	l.jobsMu.Unlock()
+}
+
+func (l *LibraryService) unregisterJob(jobID string) {
+	l.jobsMu.Lock()
+	delete(l.jobs, jobID)
+	l.jobsMu.Unlock()
+}
+
+func (l *LibraryService) cancelJob(jobID string) bool {
+	l.jobsMu.Lock()
+	cancel, ok := l.jobs[jobID]
+	l.jobsMu.Unlock()
+	if !ok {
+		return false
+	}
+	cancel()
+	return true
+}
+
+const cancelledSyncDetail = "the sync was cancelled before the snapshot was written; the prior library was kept"
+
+// resolveSyncPreflight validates the request and returns everything the
+// runner needs: actor, source, and resolved credentials. Any failure here
+// produces no job.
+func (l *LibraryService) resolveSyncPreflight(ctx context.Context, req *libraryv1.SyncSourceRequest) (string, *store.Source, jellyfin.Credentials, error) {
 	actor := strings.TrimSpace(req.GetActorUserId())
 	if actor == "" {
-		return nil, status.Errorf(codes.InvalidArgument, "actor_user_id is required")
+		return "", nil, jellyfin.Credentials{}, status.Errorf(codes.InvalidArgument, "actor_user_id is required")
 	}
 	sourceID := strings.TrimSpace(req.GetSourceId())
 	if sourceID == "" {
-		return nil, status.Errorf(codes.InvalidArgument, "source_id is required")
+		return "", nil, jellyfin.Credentials{}, status.Errorf(codes.InvalidArgument, "source_id is required")
 	}
 	src, err := l.store.GetSource(ctx, sourceID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return nil, status.Errorf(codes.NotFound, "source not found")
+			return "", nil, jellyfin.Credentials{}, status.Errorf(codes.NotFound, "source not found")
 		}
-		return nil, status.Errorf(codes.Internal, "read source: %v", err)
+		return "", nil, jellyfin.Credentials{}, status.Errorf(codes.Internal, "read source: %v", err)
 	}
 	if strings.TrimSpace(src.ConnectorID) == "" {
-		return nil, status.Errorf(codes.InvalidArgument, "source has no connector")
+		return "", nil, jellyfin.Credentials{}, status.Errorf(codes.InvalidArgument, "source has no connector")
 	}
 	if src.Status == store.SourceStatusDisconnected {
-		return nil, status.Errorf(codes.FailedPrecondition, "source disconnected — reconnect it to sync")
+		return "", nil, jellyfin.Credentials{}, status.Errorf(codes.FailedPrecondition, "source disconnected — reconnect it to sync")
 	}
 
 	// Credentials: supplied in the request (then cached in memory for the
@@ -89,32 +129,103 @@ func (l *LibraryService) SyncSource(ctx context.Context, req *libraryv1.SyncSour
 	// FailedPrecondition.
 	creds, err := l.resolveCredsFromOneof(actor, req.GetPassword(), req.GetApiKey())
 	if err != nil {
-		return nil, err
+		return "", nil, jellyfin.Credentials{}, err
 	}
+	return actor, src, creds, nil
+}
 
-	// Record the job before starting any work: an untracked long-running
-	// operation is worse than a rejected one. CompleteJob failures below never
-	// fail the response — the startup sweep reconciles orphans to interrupted.
-	job, err := l.store.CreateJob(ctx, store.JobKindSync, actor, sourceID)
+type syncResult struct {
+	resp *libraryv1.SyncSourceResponse
+	err  error
+}
+
+// startSyncJob records the running job and launches the detached runner,
+// returning the job. The runner outlives the calling RPC: a client that
+// goes away mid-sync does not stop the sync (same semantics as A for the
+// blocking path). One running sync per source; a second attempt is refused.
+func (l *LibraryService) startSyncJob(actor string, src *store.Source, creds jellyfin.Credentials) (*store.Job, <-chan syncResult, error) {
+	job, err := l.store.CreateJobUnlessRunning(context.Background(), store.JobKindSync, actor, src.SourceID)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "record sync job: %v", err)
+		if errors.Is(err, store.ErrSyncInFlight) {
+			return nil, nil, status.Errorf(codes.FailedPrecondition, "a sync is already running for this source — wait for it to finish or cancel it")
+		}
+		return nil, nil, status.Errorf(codes.Internal, "record sync job: %v", err)
+	}
+	jobCtx, cancel := context.WithCancel(context.Background())
+	l.registerJob(job.JobID, cancel)
+	done := make(chan syncResult, 1)
+	go l.runSyncJob(jobCtx, cancel, job, src, creds, done)
+	return job, done, nil
+}
+
+// runSyncJob performs the fetch and snapshot write. It reports progress via
+// the jobs table; cancellation is observed between fetch pages (the connector
+// honors context cancellation) and before the snapshot write. Once the
+// storing phase begins, the write is allowed to complete.
+func (l *LibraryService) runSyncJob(jobCtx context.Context, cancel context.CancelFunc, job *store.Job, src *store.Source, creds jellyfin.Credentials, done chan<- syncResult) {
+	// A panic in the runner must not wedge a blocking SyncSource caller or
+	// strand the job in `running`; convert it to a recorded failure.
+	defer func() {
+		if r := recover(); r != nil {
+			slog.Error("sync runner panic", "job_id", job.JobID, "panic", r)
+			_ = l.store.CompleteJob(context.Background(), job.JobID, store.JobStateFailed, "the sync crashed before it could finish")
+			select {
+			case done <- syncResult{err: status.Errorf(codes.Internal, "the sync crashed before it could finish")}:
+			default:
+			}
+		}
+	}()
+	defer cancel()
+	defer l.unregisterJob(job.JobID)
+	sourceID := job.SourceID
+
+	if err := l.store.UpdateJobProgress(context.Background(), job.JobID, store.JobPhaseConnecting, 0, -1); err != nil {
+		slog.Debug("update job progress", "job_id", job.JobID, "phase", "connecting", "err", err)
+	}
+	onProgress := func(fetched, total int32) {
+		if err := l.store.UpdateJobProgress(jobCtx, job.JobID, store.JobPhaseFetching, fetched, total); err != nil {
+			slog.Debug("update job progress", "job_id", job.JobID, "phase", "fetching", "err", err)
+		}
 	}
 
 	now := time.Now().UTC()
-	snapshot, fetchErr := l.fetcher.FetchLibrary(ctx, src.Endpoint, creds)
+	snapshot, fetchErr := l.fetcher.FetchLibrary(jobCtx, src.Endpoint, creds, onProgress)
 	if fetchErr != nil {
+		// A cancelled fetch surfaces as a transport error ("unreachable"), not
+		// as context.Canceled — detect the cancellation from the context, not
+		// the error. The prior snapshot is retained in this path.
+		if errors.Is(jobCtx.Err(), context.Canceled) {
+			l.finishCancelledSync(job, sourceID)
+			done <- syncResult{err: status.Errorf(codes.FailedPrecondition, cancelledSyncDetail)}
+			return
+		}
 		detail := safeSyncDetail(fetchErr.Message)
-		if _, e := l.store.ReplaceSourceSnapshot(ctx, sourceID, store.LibraryOutcomeFailed, &now, detail, nil); e != nil {
+		bg := context.Background()
+		if _, e := l.store.ReplaceSourceSnapshot(bg, sourceID, store.LibraryOutcomeFailed, &now, detail, nil); e != nil {
 			slog.Error("record failed snapshot", "source_id", sourceID, "err", e)
 		}
-		if e := l.store.CompleteJob(ctx, job.JobID, store.JobStateFailed, detail); e != nil {
+		if e := l.store.CompleteJob(bg, job.JobID, store.JobStateFailed, detail); e != nil {
 			slog.Error("complete sync job (failed)", "source_id", sourceID, "job_id", job.JobID, "err", e)
 		}
-		return nil, mapVerifyError(fetchErr)
+		done <- syncResult{err: mapVerifyError(fetchErr)}
+		return
 	}
 
 	// Auth/fetch succeeded: cache the credentials for this session.
-	l.session.creds.Put(actor, creds)
+	l.session.creds.Put(job.UserID, creds)
+
+	// A cancel that arrived during the fetch window (before the first page or
+	// between pages) leaves no snapshot write: keep the prior one.
+	if errors.Is(jobCtx.Err(), context.Canceled) {
+		l.finishCancelledSync(job, sourceID)
+		done <- syncResult{err: status.Errorf(codes.FailedPrecondition, cancelledSyncDetail)}
+		return
+	}
+
+	fetched := int32(len(snapshot.Items) + snapshot.Skipped)
+	if err := l.store.UpdateJobProgress(context.Background(), job.JobID, store.JobPhaseStoring, fetched, fetched); err != nil {
+		slog.Debug("update job progress", "job_id", job.JobID, "phase", "storing", "err", err)
+	}
 
 	items := make([]store.LibraryTitleInput, 0, len(snapshot.Items))
 	for _, item := range snapshot.Items {
@@ -133,13 +244,16 @@ func (l *LibraryService) SyncSource(ctx context.Context, req *libraryv1.SyncSour
 		outcome = store.LibraryOutcomePartial
 		detail = safeSyncDetail(fmt.Sprintf("skipped %d titles because of unusable upstream data; partial results shown", snapshot.Skipped))
 	}
-	syncState, err := l.store.ReplaceSourceSnapshot(ctx, sourceID, outcome, &now, detail, items)
+	// The detached context: once storing starts it is not cancellable.
+	bg := context.Background()
+	syncState, err := l.store.ReplaceSourceSnapshot(bg, sourceID, outcome, &now, detail, items)
 	if err != nil {
 		slog.Error("apply snapshot", "source_id", sourceID, "err", err)
-		if e := l.store.CompleteJob(ctx, job.JobID, store.JobStateFailed, "saving the synced snapshot failed"); e != nil {
+		if e := l.store.CompleteJob(bg, job.JobID, store.JobStateFailed, "saving the synced snapshot failed"); e != nil {
 			slog.Error("complete sync job (failed)", "source_id", sourceID, "job_id", job.JobID, "err", e)
 		}
-		return nil, status.Errorf(codes.Internal, "apply snapshot: %v", err)
+		done <- syncResult{err: status.Errorf(codes.Internal, "apply snapshot: %v", err)}
+		return
 	}
 	// The job is complete by this point; the snapshot's in_flight was computed
 	// before the job closed, so report it as false in the response.
@@ -147,15 +261,119 @@ func (l *LibraryService) SyncSource(ctx context.Context, req *libraryv1.SyncSour
 	if outcome == store.LibraryOutcomePartial {
 		jobState = store.JobStatePartial
 	}
-	if e := l.store.CompleteJob(ctx, job.JobID, jobState, detail); e != nil {
+	if e := l.store.CompleteJob(bg, job.JobID, jobState, detail); e != nil {
 		slog.Error("complete sync job", "source_id", sourceID, "job_id", job.JobID, "err", e)
 	}
 	syncState.InFlight = false
-	return &libraryv1.SyncSourceResponse{
+	done <- syncResult{resp: &libraryv1.SyncSourceResponse{
 		SourceId: sourceID,
 		Outcome:  syncOutcomeToProto(outcome),
 		State:    syncStateToProto(syncState),
-	}, nil
+	}}
+}
+
+// finishCancelledSync records the cancellation outcome: no snapshot is
+// written, the prior one stays authoritative, freshness says failed with the
+// cancel detail, and the job is recorded cancelled.
+func (l *LibraryService) finishCancelledSync(job *store.Job, sourceID string) {
+	bg := context.Background()
+	now := time.Now().UTC()
+	detail := cancelledSyncDetail
+	if _, e := l.store.ReplaceSourceSnapshot(bg, sourceID, store.LibraryOutcomeFailed, &now, detail, nil); e != nil {
+		slog.Error("record cancelled snapshot", "source_id", sourceID, "err", e)
+	}
+	if e := l.store.CompleteJob(bg, job.JobID, store.JobStateCancelled, detail); e != nil {
+		slog.Error("complete sync job (cancelled)", "source_id", sourceID, "job_id", job.JobID, "err", e)
+	}
+}
+
+// SyncSource refreshes a source's library snapshot using transient credentials.
+// It starts the job and blocks until it finishes; use StartSync for a
+// background job plus GetSyncJob/CancelSyncJob to poll and stop it.
+func (l *LibraryService) SyncSource(ctx context.Context, req *libraryv1.SyncSourceRequest) (*libraryv1.SyncSourceResponse, error) {
+	actor, src, creds, err := l.resolveSyncPreflight(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	_, done, err := l.startSyncJob(actor, src, creds)
+	if err != nil {
+		return nil, err
+	}
+	res := <-done
+	return res.resp, res.err
+}
+
+// StartSync starts the sync as a background job and returns immediately.
+func (l *LibraryService) StartSync(ctx context.Context, req *libraryv1.SyncSourceRequest) (*libraryv1.StartSyncResponse, error) {
+	actor, src, creds, err := l.resolveSyncPreflight(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	job, _, err := l.startSyncJob(actor, src, creds)
+	if err != nil {
+		return nil, err
+	}
+	return &libraryv1.StartSyncResponse{Job: syncJobToProto(job)}, nil
+}
+
+// GetSyncJob reports the status of a sync job owned by the actor.
+func (l *LibraryService) GetSyncJob(ctx context.Context, req *libraryv1.GetSyncJobRequest) (*libraryv1.GetSyncJobResponse, error) {
+	actor := strings.TrimSpace(req.GetActorUserId())
+	if actor == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "actor_user_id is required")
+	}
+	jobID := strings.TrimSpace(req.GetJobId())
+	if jobID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "job_id is required")
+	}
+	job, err := l.store.GetJob(ctx, jobID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, status.Errorf(codes.NotFound, "job not found")
+	}
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "read job: %v", err)
+	}
+	if job.UserID != actor {
+		return nil, status.Errorf(codes.NotFound, "job not found")
+	}
+	return &libraryv1.GetSyncJobResponse{Job: syncJobToProto(job)}, nil
+}
+
+// CancelSyncJob cancels a running sync job before the snapshot is written.
+// The prior snapshot is retained; the job is recorded as cancelled. Fails
+// with FailedPrecondition if the job is not running.
+func (l *LibraryService) CancelSyncJob(ctx context.Context, req *libraryv1.CancelSyncJobRequest) (*libraryv1.CancelSyncJobResponse, error) {
+	actor := strings.TrimSpace(req.GetActorUserId())
+	if actor == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "actor_user_id is required")
+	}
+	jobID := strings.TrimSpace(req.GetJobId())
+	if jobID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "job_id is required")
+	}
+	job, err := l.store.GetJob(ctx, jobID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, status.Errorf(codes.NotFound, "job not found")
+	}
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "read job: %v", err)
+	}
+	if job.UserID != actor {
+		return nil, status.Errorf(codes.NotFound, "job not found")
+	}
+	if job.State != store.JobStateRunning {
+		return nil, status.Errorf(codes.FailedPrecondition, "the sync is not running; it is already %s", syncJobStateString(job.State))
+	}
+	if !l.cancelJob(jobID) {
+		// The job was running a moment ago but has no handle: re-read to give
+		// an honest answer (it finished between the check and the cancel).
+		latest, err := l.store.GetJob(ctx, jobID)
+		if err == nil && latest.State != store.JobStateRunning {
+			return nil, status.Errorf(codes.FailedPrecondition, "the sync is not running; it is already %s", syncJobStateString(latest.State))
+		}
+		return nil, status.Errorf(codes.Internal, "cancel sync job: no handle registered")
+	}
+	return &libraryv1.CancelSyncJobResponse{Job: syncJobToProto(job)}, nil
 }
 
 // ListTitles returns titles from the reachable library (browse).
@@ -298,6 +516,74 @@ func syncStateToProto(src *store.LibrarySyncState) *libraryv1.SourceSyncState {
 	}
 	if src.LastSyncedAt != nil {
 		out.LastSyncedAt = timestamppb.New(*src.LastSyncedAt)
+	}
+	return out
+}
+
+func syncJobStateToProto(s int32) libraryv1.SyncJobState {
+	switch s {
+	case store.JobStateRunning:
+		return libraryv1.SyncJobState_SYNC_JOB_STATE_RUNNING
+	case store.JobStateSucceeded:
+		return libraryv1.SyncJobState_SYNC_JOB_STATE_SUCCEEDED
+	case store.JobStatePartial:
+		return libraryv1.SyncJobState_SYNC_JOB_STATE_PARTIAL
+	case store.JobStateFailed:
+		return libraryv1.SyncJobState_SYNC_JOB_STATE_FAILED
+	case store.JobStateInterrupted:
+		return libraryv1.SyncJobState_SYNC_JOB_STATE_INTERRUPTED
+	case store.JobStateCancelled:
+		return libraryv1.SyncJobState_SYNC_JOB_STATE_CANCELLED
+	default:
+		return libraryv1.SyncJobState_SYNC_JOB_STATE_UNSPECIFIED
+	}
+}
+
+func syncJobPhaseToProto(p int32) libraryv1.SyncJobPhase {
+	switch p {
+	case store.JobPhaseConnecting:
+		return libraryv1.SyncJobPhase_SYNC_JOB_PHASE_CONNECTING
+	case store.JobPhaseFetching:
+		return libraryv1.SyncJobPhase_SYNC_JOB_PHASE_FETCHING
+	case store.JobPhaseStoring:
+		return libraryv1.SyncJobPhase_SYNC_JOB_PHASE_STORING
+	case store.JobPhaseDone:
+		return libraryv1.SyncJobPhase_SYNC_JOB_PHASE_DONE
+	default:
+		return libraryv1.SyncJobPhase_SYNC_JOB_PHASE_UNSPECIFIED
+	}
+}
+
+func syncJobStateString(s int32) string {
+	switch s {
+	case store.JobStateRunning:
+		return "running"
+	case store.JobStateSucceeded:
+		return "succeeded"
+	case store.JobStatePartial:
+		return "partial"
+	case store.JobStateFailed:
+		return "failed"
+	case store.JobStateInterrupted:
+		return "interrupted"
+	case store.JobStateCancelled:
+		return "cancelled"
+	default:
+		return "unknown"
+	}
+}
+
+func syncJobToProto(j *store.Job) *libraryv1.SyncJob {
+	out := &libraryv1.SyncJob{
+		JobId:     j.JobID,
+		SourceId:  j.SourceID,
+		State:     syncJobStateToProto(j.State),
+		Phase:     syncJobPhaseToProto(j.Phase),
+		Fetched:   j.Fetched,
+		Total:     j.Total,
+		Detail:    j.Detail,
+		StartedAt: timestamppb.New(j.StartedAt),
+		UpdatedAt: timestamppb.New(j.UpdatedAt),
 	}
 	return out
 }
