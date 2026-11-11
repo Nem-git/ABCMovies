@@ -32,6 +32,72 @@ type libraryCredentials struct {
 
 type syncRequest struct {
 	Credentials *libraryCredentials `json:"credentials,omitempty"`
+	Wait        *bool               `json:"wait,omitempty"` // default true; false = run in the background and poll /api/library/jobs/{job_id}
+}
+
+type syncJobResponse struct {
+	JobID     string `json:"job_id"`
+	SourceID  string `json:"source_id"`
+	State     string `json:"state"`
+	Phase     string `json:"phase"`
+	Fetched   int    `json:"fetched"`
+	Total     int    `json:"total"` // -1 while unknown
+	Detail    string `json:"detail,omitempty"`
+	StartedAt string `json:"started_at,omitempty"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+}
+
+func syncJobStateString(s libraryv1.SyncJobState) string {
+	switch s {
+	case libraryv1.SyncJobState_SYNC_JOB_STATE_RUNNING:
+		return "running"
+	case libraryv1.SyncJobState_SYNC_JOB_STATE_SUCCEEDED:
+		return "succeeded"
+	case libraryv1.SyncJobState_SYNC_JOB_STATE_PARTIAL:
+		return "partial"
+	case libraryv1.SyncJobState_SYNC_JOB_STATE_FAILED:
+		return "failed"
+	case libraryv1.SyncJobState_SYNC_JOB_STATE_INTERRUPTED:
+		return "interrupted"
+	case libraryv1.SyncJobState_SYNC_JOB_STATE_CANCELLED:
+		return "cancelled"
+	default:
+		return "unknown"
+	}
+}
+
+func syncJobPhaseString(p libraryv1.SyncJobPhase) string {
+	switch p {
+	case libraryv1.SyncJobPhase_SYNC_JOB_PHASE_CONNECTING:
+		return "connecting"
+	case libraryv1.SyncJobPhase_SYNC_JOB_PHASE_FETCHING:
+		return "fetching"
+	case libraryv1.SyncJobPhase_SYNC_JOB_PHASE_STORING:
+		return "storing"
+	case libraryv1.SyncJobPhase_SYNC_JOB_PHASE_DONE:
+		return "done"
+	default:
+		return "unknown"
+	}
+}
+
+func jobToJSON(j *libraryv1.SyncJob) syncJobResponse {
+	out := syncJobResponse{
+		JobID:    j.GetJobId(),
+		SourceID: j.GetSourceId(),
+		State:    syncJobStateString(j.GetState()),
+		Phase:    syncJobPhaseString(j.GetPhase()),
+		Fetched:  int(j.GetFetched()),
+		Total:    int(j.GetTotal()),
+		Detail:   j.GetDetail(),
+	}
+	if t := j.GetStartedAt(); t != nil && t.IsValid() {
+		out.StartedAt = t.AsTime().UTC().Format(time.RFC3339Nano)
+	}
+	if t := j.GetUpdatedAt(); t != nil && t.IsValid() {
+		out.UpdatedAt = t.AsTime().UTC().Format(time.RFC3339Nano)
+	}
+	return out
 }
 
 type titleResponse struct {
@@ -72,6 +138,8 @@ type syncResponse struct {
 // registerLibraryRoutes wires the library routes onto mux.
 func (s *Server) registerLibraryRoutes() {
 	s.mux.HandleFunc("POST /api/library/source/{source_id}/sync", s.apiLibrarySync)
+	s.mux.HandleFunc("GET /api/library/jobs/{job_id}", s.apiLibraryGetJob)
+	s.mux.HandleFunc("POST /api/library/jobs/{job_id}/cancel", s.apiLibraryCancelJob)
 	s.mux.HandleFunc("GET /api/library", s.apiLibraryList)
 	s.mux.HandleFunc("GET /api/library/search", s.apiLibrarySearch)
 	s.mux.HandleFunc("GET /api/library/title/{title_id}", s.apiLibraryGetTitle)
@@ -279,6 +347,17 @@ func (s *Server) apiLibrarySync(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if req.Wait != nil && !*req.Wait {
+		// Background path: start and return the job immediately (HTTP 202);
+		// the client polls /api/library/jobs/{job_id}.
+		jobResp, err := s.libraryClient.StartSync(r.Context(), syncReq)
+		if err != nil {
+			s.mapLibraryError(w, err, "core start sync failed")
+			return
+		}
+		writeJSON(w, http.StatusAccepted, jobToJSON(jobResp.GetJob()))
+		return
+	}
 	resp, err := s.libraryClient.SyncSource(r.Context(), syncReq)
 	if err != nil {
 		s.mapLibraryError(w, err, "core sync library failed")
@@ -287,6 +366,42 @@ func (s *Server) apiLibrarySync(w http.ResponseWriter, r *http.Request) {
 	outcome := syncOutcomeString(resp.GetOutcome())
 	statusCode := http.StatusOK
 	writeJSON(w, statusCode, syncResponse{Outcome: outcome, SourceID: sourceID, State: syncStateToJSON(resp.GetState())})
+}
+
+func (s *Server) apiLibraryGetJob(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.requireSession(w, r)
+	if !ok {
+		return
+	}
+	jobID := strings.TrimSpace(r.PathValue("job_id"))
+	if jobID == "" {
+		writeError(w, http.StatusBadRequest, "job_id is required")
+		return
+	}
+	resp, err := s.libraryClient.GetSyncJob(r.Context(), &libraryv1.GetSyncJobRequest{ActorUserId: actor, JobId: jobID})
+	if err != nil {
+		s.mapLibraryError(w, err, "core get sync job failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, jobToJSON(resp.GetJob()))
+}
+
+func (s *Server) apiLibraryCancelJob(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.requireSession(w, r)
+	if !ok {
+		return
+	}
+	jobID := strings.TrimSpace(r.PathValue("job_id"))
+	if jobID == "" {
+		writeError(w, http.StatusBadRequest, "job_id is required")
+		return
+	}
+	resp, err := s.libraryClient.CancelSyncJob(r.Context(), &libraryv1.CancelSyncJobRequest{ActorUserId: actor, JobId: jobID})
+	if err != nil {
+		s.mapLibraryError(w, err, "core cancel sync job failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, jobToJSON(resp.GetJob()))
 }
 
 func (s *Server) apiLibraryList(w http.ResponseWriter, r *http.Request) {

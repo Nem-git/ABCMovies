@@ -23,6 +23,8 @@ func TestLibraryEndpointsRequireSession(t *testing.T) {
 		body   string
 	}{
 		{http.MethodPost, "/api/library/source/src_x/sync", `{"credentials":{"api_key":"k"}}`},
+		{http.MethodGet, "/api/library/jobs/job_x", ""},
+		{http.MethodPost, "/api/library/jobs/job_x/cancel", ""},
 		{http.MethodGet, "/api/library", ""},
 		{http.MethodGet, "/api/library/search?q=matrix", ""},
 		{http.MethodGet, "/api/library/title/ttl_x", ""},
@@ -223,6 +225,86 @@ func TestLibraryGetTitleNotFound(t *testing.T) {
 	rr := doJSON(srv.Handler(), http.MethodGet, "/api/library/title/ttl_nope", "", sessionCookieHeader("sess_1"))
 	if rr.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rr.Code)
+	}
+}
+
+func TestLibrarySyncBackgroundWaitFalse(t *testing.T) {
+	srv := NewServer(validSessionIdentity(), &fakeSourceClient{}, &fakeLibraryClient{
+		startSync: func(_ context.Context, in *libraryv1.SyncSourceRequest, _ ...grpc.CallOption) (*libraryv1.StartSyncResponse, error) {
+			return &libraryv1.StartSyncResponse{Job: fakeSyncJob("job_bg1", in.GetSourceId(), libraryv1.SyncJobState_SYNC_JOB_STATE_RUNNING)}, nil
+		},
+	})
+	rr := doJSON(srv.Handler(), http.MethodPost, "/api/library/source/src_1/sync",
+		`{"credentials":{"api_key":"very-secret-key"},"wait":false}`, sessionCookieHeader("sess_1"))
+	if rr.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, want 202, body=%s", rr.Code, rr.Body)
+	}
+	var out syncJobResponse
+	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.JobID != "job_bg1" || out.State != "running" || out.Phase != "fetching" {
+		t.Fatalf("job response = %+v", out)
+	}
+	if strings.Contains(rr.Body.String(), "very-secret-key") {
+		t.Fatal("api key echoed in job response")
+	}
+}
+
+func TestLibraryGetJob(t *testing.T) {
+	srv := NewServer(validSessionIdentity(), &fakeSourceClient{}, &fakeLibraryClient{})
+	rr := doJSON(srv.Handler(), http.MethodGet, "/api/library/jobs/job_x", "", sessionCookieHeader("sess_1"))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body=%s", rr.Code, rr.Body)
+	}
+	var out syncJobResponse
+	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.JobID != "job_x" || out.SourceID != "src_1" || out.State != "running" {
+		t.Fatalf("job = %+v", out)
+	}
+}
+
+func TestLibraryGetJobNotFound(t *testing.T) {
+	srv := NewServer(validSessionIdentity(), &fakeSourceClient{}, &fakeLibraryClient{
+		getSyncJob: func(_ context.Context, _ *libraryv1.GetSyncJobRequest, _ ...grpc.CallOption) (*libraryv1.GetSyncJobResponse, error) {
+			return nil, status.Error(codes.NotFound, "job not found")
+		},
+	})
+	rr := doJSON(srv.Handler(), http.MethodGet, "/api/library/jobs/job_missing", "", sessionCookieHeader("sess_1"))
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404, body=%s", rr.Code, rr.Body)
+	}
+}
+
+func TestLibraryCancelJob(t *testing.T) {
+	srv := NewServer(validSessionIdentity(), &fakeSourceClient{}, &fakeLibraryClient{})
+	rr := doJSON(srv.Handler(), http.MethodPost, "/api/library/jobs/job_x/cancel", "", sessionCookieHeader("sess_1"))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body=%s", rr.Code, rr.Body)
+	}
+	var out syncJobResponse
+	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.State != "cancelled" {
+		t.Fatalf("job state = %q, want cancelled", out.State)
+	}
+}
+
+func TestLibraryCancelJobNotRunning(t *testing.T) {
+	srv := NewServer(validSessionIdentity(), &fakeSourceClient{}, &fakeLibraryClient{
+		cancelSyncJob: func(_ context.Context, _ *libraryv1.CancelSyncJobRequest, _ ...grpc.CallOption) (*libraryv1.CancelSyncJobResponse, error) {
+			return nil, status.Error(codes.FailedPrecondition, "the sync is not running; it is already succeeded")
+		},
+	})
+	rr := doJSON(srv.Handler(), http.MethodPost, "/api/library/jobs/job_done/cancel", "", sessionCookieHeader("sess_1"))
+	if rr.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422, body=%s", rr.Code, rr.Body)
+	}
+	if !strings.Contains(rr.Body.String(), "not running") {
+		t.Fatalf("body = %s", rr.Body)
 	}
 }
 

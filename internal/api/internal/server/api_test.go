@@ -15,6 +15,8 @@ import (
 	identityv1 "github.com/Nem-git/ABCMovies/gen/go/abcmovies/identity/v1"
 	libraryv1 "github.com/Nem-git/ABCMovies/gen/go/abcmovies/library/v1"
 	sourcev1 "github.com/Nem-git/ABCMovies/gen/go/abcmovies/source/v1"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type fakeIdentityClient struct {
@@ -110,11 +112,25 @@ func (f *fakeSourceClient) RemoveSource(ctx context.Context, in *sourcev1.Remove
 
 type fakeLibraryClient struct {
 	syncSource        func(context.Context, *libraryv1.SyncSourceRequest, ...grpc.CallOption) (*libraryv1.SyncSourceResponse, error)
+	startSync         func(context.Context, *libraryv1.SyncSourceRequest, ...grpc.CallOption) (*libraryv1.StartSyncResponse, error)
+	getSyncJob        func(context.Context, *libraryv1.GetSyncJobRequest, ...grpc.CallOption) (*libraryv1.GetSyncJobResponse, error)
+	cancelSyncJob     func(context.Context, *libraryv1.CancelSyncJobRequest, ...grpc.CallOption) (*libraryv1.CancelSyncJobResponse, error)
 	listTitles        func(context.Context, *libraryv1.ListTitlesRequest, ...grpc.CallOption) (*libraryv1.ListTitlesResponse, error)
 	searchTitles      func(context.Context, *libraryv1.SearchTitlesRequest, ...grpc.CallOption) (*libraryv1.SearchTitlesResponse, error)
 	getTitle          func(context.Context, *libraryv1.GetTitleRequest, ...grpc.CallOption) (*libraryv1.GetTitleResponse, error)
 	createPlayTicket  func(context.Context, *libraryv1.CreatePlayTicketRequest, ...grpc.CallOption) (*libraryv1.CreatePlayTicketResponse, error)
 	resolvePlayTicket func(context.Context, *libraryv1.ResolvePlayTicketRequest, ...grpc.CallOption) (*libraryv1.ResolvePlayTicketResponse, error)
+}
+
+func fakeSyncJob(jobID, sourceID string, state libraryv1.SyncJobState) *libraryv1.SyncJob {
+	return &libraryv1.SyncJob{
+		JobId:   jobID,
+		SourceId: sourceID,
+		State:   state,
+		Phase:   libraryv1.SyncJobPhase_SYNC_JOB_PHASE_FETCHING,
+		Fetched: 10, Total: 42,
+		StartedAt: timestamppb.Now(), UpdatedAt: timestamppb.Now(),
+	}
 }
 
 func (f *fakeLibraryClient) SyncSource(ctx context.Context, in *libraryv1.SyncSourceRequest, opts ...grpc.CallOption) (*libraryv1.SyncSourceResponse, error) {
@@ -126,6 +142,24 @@ func (f *fakeLibraryClient) SyncSource(ctx context.Context, in *libraryv1.SyncSo
 		Outcome:  libraryv1.SyncOutcome_SYNC_OUTCOME_SUCCESS,
 		State:    &libraryv1.SourceSyncState{SourceId: in.GetSourceId(), SourceDisplayName: "Test Server", LastOutcome: libraryv1.SyncOutcome_SYNC_OUTCOME_SUCCESS, TitleCount: 0},
 	}, nil
+}
+func (f *fakeLibraryClient) StartSync(ctx context.Context, in *libraryv1.SyncSourceRequest, opts ...grpc.CallOption) (*libraryv1.StartSyncResponse, error) {
+	if f.startSync != nil {
+		return f.startSync(ctx, in, opts...)
+	}
+	return &libraryv1.StartSyncResponse{Job: fakeSyncJob("job_fake1", in.GetSourceId(), libraryv1.SyncJobState_SYNC_JOB_STATE_RUNNING)}, nil
+}
+func (f *fakeLibraryClient) GetSyncJob(ctx context.Context, in *libraryv1.GetSyncJobRequest, opts ...grpc.CallOption) (*libraryv1.GetSyncJobResponse, error) {
+	if f.getSyncJob != nil {
+		return f.getSyncJob(ctx, in, opts...)
+	}
+	return &libraryv1.GetSyncJobResponse{Job: fakeSyncJob(in.GetJobId(), "src_1", libraryv1.SyncJobState_SYNC_JOB_STATE_RUNNING)}, nil
+}
+func (f *fakeLibraryClient) CancelSyncJob(ctx context.Context, in *libraryv1.CancelSyncJobRequest, opts ...grpc.CallOption) (*libraryv1.CancelSyncJobResponse, error) {
+	if f.cancelSyncJob != nil {
+		return f.cancelSyncJob(ctx, in, opts...)
+	}
+	return &libraryv1.CancelSyncJobResponse{Job: fakeSyncJob(in.GetJobId(), "src_1", libraryv1.SyncJobState_SYNC_JOB_STATE_CANCELLED)}, nil
 }
 func (f *fakeLibraryClient) ListTitles(ctx context.Context, in *libraryv1.ListTitlesRequest, opts ...grpc.CallOption) (*libraryv1.ListTitlesResponse, error) {
 	if f.listTitles != nil {
