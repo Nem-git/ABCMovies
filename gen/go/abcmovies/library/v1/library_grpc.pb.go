@@ -41,6 +41,9 @@ const (
 	LibraryService_GetTitle_FullMethodName          = "/abcmovies.library.v1.LibraryService/GetTitle"
 	LibraryService_CreatePlayTicket_FullMethodName  = "/abcmovies.library.v1.LibraryService/CreatePlayTicket"
 	LibraryService_ResolvePlayTicket_FullMethodName = "/abcmovies.library.v1.LibraryService/ResolvePlayTicket"
+	LibraryService_StartSync_FullMethodName         = "/abcmovies.library.v1.LibraryService/StartSync"
+	LibraryService_GetSyncJob_FullMethodName        = "/abcmovies.library.v1.LibraryService/GetSyncJob"
+	LibraryService_CancelSyncJob_FullMethodName     = "/abcmovies.library.v1.LibraryService/CancelSyncJob"
 )
 
 // LibraryServiceClient is the client API for LibraryService service.
@@ -72,6 +75,16 @@ type LibraryServiceClient interface {
 	// Returns NotFound for unknown, expired, or foreign-actor tickets (the
 	// error is deliberately uniform).
 	ResolvePlayTicket(ctx context.Context, in *ResolvePlayTicketRequest, opts ...grpc.CallOption) (*ResolvePlayTicketResponse, error)
+	// StartSync starts the sync described by SyncSourceRequest as a background
+	// job and returns immediately; poll GetSyncJob for progress and CancelSyncJob
+	// to stop it before the snapshot is written. Use SyncSource for a blocking call.
+	StartSync(ctx context.Context, in *SyncSourceRequest, opts ...grpc.CallOption) (*StartSyncResponse, error)
+	// GetSyncJob reports the status of a sync job owned by the actor.
+	GetSyncJob(ctx context.Context, in *GetSyncJobRequest, opts ...grpc.CallOption) (*GetSyncJobResponse, error)
+	// CancelSyncJob cancels a running sync job before the snapshot is written.
+	// The prior snapshot is always retained; the job is recorded as cancelled.
+	// Fails with FailedPrecondition if the job is not running.
+	CancelSyncJob(ctx context.Context, in *CancelSyncJobRequest, opts ...grpc.CallOption) (*CancelSyncJobResponse, error)
 }
 
 type libraryServiceClient struct {
@@ -142,6 +155,36 @@ func (c *libraryServiceClient) ResolvePlayTicket(ctx context.Context, in *Resolv
 	return out, nil
 }
 
+func (c *libraryServiceClient) StartSync(ctx context.Context, in *SyncSourceRequest, opts ...grpc.CallOption) (*StartSyncResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartSyncResponse)
+	err := c.cc.Invoke(ctx, LibraryService_StartSync_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *libraryServiceClient) GetSyncJob(ctx context.Context, in *GetSyncJobRequest, opts ...grpc.CallOption) (*GetSyncJobResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSyncJobResponse)
+	err := c.cc.Invoke(ctx, LibraryService_GetSyncJob_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *libraryServiceClient) CancelSyncJob(ctx context.Context, in *CancelSyncJobRequest, opts ...grpc.CallOption) (*CancelSyncJobResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelSyncJobResponse)
+	err := c.cc.Invoke(ctx, LibraryService_CancelSyncJob_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LibraryServiceServer is the server API for LibraryService service.
 // All implementations should embed UnimplementedLibraryServiceServer
 // for forward compatibility.
@@ -171,6 +214,16 @@ type LibraryServiceServer interface {
 	// Returns NotFound for unknown, expired, or foreign-actor tickets (the
 	// error is deliberately uniform).
 	ResolvePlayTicket(context.Context, *ResolvePlayTicketRequest) (*ResolvePlayTicketResponse, error)
+	// StartSync starts the sync described by SyncSourceRequest as a background
+	// job and returns immediately; poll GetSyncJob for progress and CancelSyncJob
+	// to stop it before the snapshot is written. Use SyncSource for a blocking call.
+	StartSync(context.Context, *SyncSourceRequest) (*StartSyncResponse, error)
+	// GetSyncJob reports the status of a sync job owned by the actor.
+	GetSyncJob(context.Context, *GetSyncJobRequest) (*GetSyncJobResponse, error)
+	// CancelSyncJob cancels a running sync job before the snapshot is written.
+	// The prior snapshot is always retained; the job is recorded as cancelled.
+	// Fails with FailedPrecondition if the job is not running.
+	CancelSyncJob(context.Context, *CancelSyncJobRequest) (*CancelSyncJobResponse, error)
 }
 
 // UnimplementedLibraryServiceServer should be embedded to have
@@ -197,6 +250,15 @@ func (UnimplementedLibraryServiceServer) CreatePlayTicket(context.Context, *Crea
 }
 func (UnimplementedLibraryServiceServer) ResolvePlayTicket(context.Context, *ResolvePlayTicketRequest) (*ResolvePlayTicketResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ResolvePlayTicket not implemented")
+}
+func (UnimplementedLibraryServiceServer) StartSync(context.Context, *SyncSourceRequest) (*StartSyncResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartSync not implemented")
+}
+func (UnimplementedLibraryServiceServer) GetSyncJob(context.Context, *GetSyncJobRequest) (*GetSyncJobResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSyncJob not implemented")
+}
+func (UnimplementedLibraryServiceServer) CancelSyncJob(context.Context, *CancelSyncJobRequest) (*CancelSyncJobResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelSyncJob not implemented")
 }
 func (UnimplementedLibraryServiceServer) testEmbeddedByValue() {}
 
@@ -326,6 +388,60 @@ func _LibraryService_ResolvePlayTicket_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LibraryService_StartSync_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncSourceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LibraryServiceServer).StartSync(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LibraryService_StartSync_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LibraryServiceServer).StartSync(ctx, req.(*SyncSourceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _LibraryService_GetSyncJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSyncJobRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LibraryServiceServer).GetSyncJob(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LibraryService_GetSyncJob_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LibraryServiceServer).GetSyncJob(ctx, req.(*GetSyncJobRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _LibraryService_CancelSyncJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelSyncJobRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LibraryServiceServer).CancelSyncJob(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LibraryService_CancelSyncJob_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LibraryServiceServer).CancelSyncJob(ctx, req.(*CancelSyncJobRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LibraryService_ServiceDesc is the grpc.ServiceDesc for LibraryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -356,6 +472,18 @@ var LibraryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ResolvePlayTicket",
 			Handler:    _LibraryService_ResolvePlayTicket_Handler,
+		},
+		{
+			MethodName: "StartSync",
+			Handler:    _LibraryService_StartSync_Handler,
+		},
+		{
+			MethodName: "GetSyncJob",
+			Handler:    _LibraryService_GetSyncJob_Handler,
+		},
+		{
+			MethodName: "CancelSyncJob",
+			Handler:    _LibraryService_CancelSyncJob_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

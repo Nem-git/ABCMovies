@@ -52,6 +52,19 @@ service LibraryService {
   // Returns NotFound for unknown, expired, or foreign-actor tickets (the
   // error is deliberately uniform).
   rpc ResolvePlayTicket(ResolvePlayTicketRequest) returns (ResolvePlayTicketResponse);
+
+  // StartSync starts the sync described by SyncSourceRequest as a background
+  // job and returns immediately; poll GetSyncJob for progress and CancelSyncJob
+  // to stop it before the snapshot is written. Use SyncSource for a blocking call.
+  rpc StartSync(SyncSourceRequest) returns (StartSyncResponse);
+
+  // GetSyncJob reports the status of a sync job owned by the actor.
+  rpc GetSyncJob(GetSyncJobRequest) returns (GetSyncJobResponse);
+
+  // CancelSyncJob cancels a running sync job before the snapshot is written.
+  // The prior snapshot is always retained; the job is recorded as cancelled.
+  // Fails with FailedPrecondition if the job is not running.
+  rpc CancelSyncJob(CancelSyncJobRequest) returns (CancelSyncJobResponse);
 }
 
 enum SyncOutcome {
@@ -60,6 +73,28 @@ enum SyncOutcome {
   SYNC_OUTCOME_PARTIAL = 2; // some titles synced; prior snapshot retained where needed
   SYNC_OUTCOME_FAILED = 3;  // sync could not complete; prior snapshot retained
   SYNC_OUTCOME_INTERRUPTED = 4; // the instance restarted mid-sync; freshness state was swept to interrupted at startup; prior snapshot retained
+}
+
+// SyncJobState is the lifecycle state of a sync job (jobs run in-process;
+// the instance owns them). Terminal states are succeeded/partial/failed/
+// interrupted/cancelled; interrupted means the instance restarted mid-job.
+enum SyncJobState {
+  SYNC_JOB_STATE_UNSPECIFIED = 0;
+  SYNC_JOB_STATE_RUNNING = 1;
+  SYNC_JOB_STATE_SUCCEEDED = 2;
+  SYNC_JOB_STATE_PARTIAL = 3;
+  SYNC_JOB_STATE_FAILED = 4;
+  SYNC_JOB_STATE_INTERRUPTED = 5;
+  SYNC_JOB_STATE_CANCELLED = 6;
+}
+
+// SyncJobPhase is where in the pipeline the job is.
+enum SyncJobPhase {
+  SYNC_JOB_PHASE_UNSPECIFIED = 0;
+  SYNC_JOB_PHASE_CONNECTING = 1;
+  SYNC_JOB_PHASE_FETCHING = 2;
+  SYNC_JOB_PHASE_STORING = 3;
+  SYNC_JOB_PHASE_DONE = 4;
 }
 
 enum TitleKind {
@@ -116,10 +151,45 @@ message SyncSourceRequest {
   }
 }
 
+// SyncJob is the durable record of a background sync (safe, non-sensitive).
+message SyncJob {
+  string job_id = 1;
+  string source_id = 2;
+  SyncJobState state = 3;
+  SyncJobPhase phase = 4;
+  int32 fetched = 5;            // items seen so far (including skipped)
+  int32 total = 6;              // expected items; -1 when unknown
+  string detail = 7;            // safe, actionable; never a secret
+  google.protobuf.Timestamp started_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
 message SyncSourceResponse {
   string source_id = 1;
   SyncOutcome outcome = 2;
   SourceSyncState state = 3;
+}
+
+message StartSyncResponse {
+  SyncJob job = 1;
+}
+
+message GetSyncJobRequest {
+  string actor_user_id = 1;
+  string job_id = 2;
+}
+
+message GetSyncJobResponse {
+  SyncJob job = 1;
+}
+
+message CancelSyncJobRequest {
+  string actor_user_id = 1;
+  string job_id = 2;
+}
+
+message CancelSyncJobResponse {
+  SyncJob job = 1;
 }
 
 message ListTitlesRequest {

@@ -93,6 +93,126 @@ func (SyncOutcome) EnumDescriptor() ([]byte, []int) {
 	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{0}
 }
 
+// SyncJobState is the lifecycle state of a sync job (jobs run in-process;
+// the instance owns them). Terminal states are succeeded/partial/failed/
+// interrupted/cancelled; interrupted means the instance restarted mid-job.
+type SyncJobState int32
+
+const (
+	SyncJobState_SYNC_JOB_STATE_UNSPECIFIED SyncJobState = 0
+	SyncJobState_SYNC_JOB_STATE_RUNNING     SyncJobState = 1
+	SyncJobState_SYNC_JOB_STATE_SUCCEEDED   SyncJobState = 2
+	SyncJobState_SYNC_JOB_STATE_PARTIAL     SyncJobState = 3
+	SyncJobState_SYNC_JOB_STATE_FAILED      SyncJobState = 4
+	SyncJobState_SYNC_JOB_STATE_INTERRUPTED SyncJobState = 5
+	SyncJobState_SYNC_JOB_STATE_CANCELLED   SyncJobState = 6
+)
+
+// Enum value maps for SyncJobState.
+var (
+	SyncJobState_name = map[int32]string{
+		0: "SYNC_JOB_STATE_UNSPECIFIED",
+		1: "SYNC_JOB_STATE_RUNNING",
+		2: "SYNC_JOB_STATE_SUCCEEDED",
+		3: "SYNC_JOB_STATE_PARTIAL",
+		4: "SYNC_JOB_STATE_FAILED",
+		5: "SYNC_JOB_STATE_INTERRUPTED",
+		6: "SYNC_JOB_STATE_CANCELLED",
+	}
+	SyncJobState_value = map[string]int32{
+		"SYNC_JOB_STATE_UNSPECIFIED": 0,
+		"SYNC_JOB_STATE_RUNNING":     1,
+		"SYNC_JOB_STATE_SUCCEEDED":   2,
+		"SYNC_JOB_STATE_PARTIAL":     3,
+		"SYNC_JOB_STATE_FAILED":      4,
+		"SYNC_JOB_STATE_INTERRUPTED": 5,
+		"SYNC_JOB_STATE_CANCELLED":   6,
+	}
+)
+
+func (x SyncJobState) Enum() *SyncJobState {
+	p := new(SyncJobState)
+	*p = x
+	return p
+}
+
+func (x SyncJobState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SyncJobState) Descriptor() protoreflect.EnumDescriptor {
+	return file_abcmovies_library_v1_library_proto_enumTypes[1].Descriptor()
+}
+
+func (SyncJobState) Type() protoreflect.EnumType {
+	return &file_abcmovies_library_v1_library_proto_enumTypes[1]
+}
+
+func (x SyncJobState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SyncJobState.Descriptor instead.
+func (SyncJobState) EnumDescriptor() ([]byte, []int) {
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{1}
+}
+
+// SyncJobPhase is where in the pipeline the job is.
+type SyncJobPhase int32
+
+const (
+	SyncJobPhase_SYNC_JOB_PHASE_UNSPECIFIED SyncJobPhase = 0
+	SyncJobPhase_SYNC_JOB_PHASE_CONNECTING  SyncJobPhase = 1
+	SyncJobPhase_SYNC_JOB_PHASE_FETCHING    SyncJobPhase = 2
+	SyncJobPhase_SYNC_JOB_PHASE_STORING     SyncJobPhase = 3
+	SyncJobPhase_SYNC_JOB_PHASE_DONE        SyncJobPhase = 4
+)
+
+// Enum value maps for SyncJobPhase.
+var (
+	SyncJobPhase_name = map[int32]string{
+		0: "SYNC_JOB_PHASE_UNSPECIFIED",
+		1: "SYNC_JOB_PHASE_CONNECTING",
+		2: "SYNC_JOB_PHASE_FETCHING",
+		3: "SYNC_JOB_PHASE_STORING",
+		4: "SYNC_JOB_PHASE_DONE",
+	}
+	SyncJobPhase_value = map[string]int32{
+		"SYNC_JOB_PHASE_UNSPECIFIED": 0,
+		"SYNC_JOB_PHASE_CONNECTING":  1,
+		"SYNC_JOB_PHASE_FETCHING":    2,
+		"SYNC_JOB_PHASE_STORING":     3,
+		"SYNC_JOB_PHASE_DONE":        4,
+	}
+)
+
+func (x SyncJobPhase) Enum() *SyncJobPhase {
+	p := new(SyncJobPhase)
+	*p = x
+	return p
+}
+
+func (x SyncJobPhase) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SyncJobPhase) Descriptor() protoreflect.EnumDescriptor {
+	return file_abcmovies_library_v1_library_proto_enumTypes[2].Descriptor()
+}
+
+func (SyncJobPhase) Type() protoreflect.EnumType {
+	return &file_abcmovies_library_v1_library_proto_enumTypes[2]
+}
+
+func (x SyncJobPhase) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SyncJobPhase.Descriptor instead.
+func (SyncJobPhase) EnumDescriptor() ([]byte, []int) {
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{2}
+}
+
 type TitleKind int32
 
 const (
@@ -129,11 +249,11 @@ func (x TitleKind) String() string {
 }
 
 func (TitleKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_abcmovies_library_v1_library_proto_enumTypes[1].Descriptor()
+	return file_abcmovies_library_v1_library_proto_enumTypes[3].Descriptor()
 }
 
 func (TitleKind) Type() protoreflect.EnumType {
-	return &file_abcmovies_library_v1_library_proto_enumTypes[1]
+	return &file_abcmovies_library_v1_library_proto_enumTypes[3]
 }
 
 func (x TitleKind) Number() protoreflect.EnumNumber {
@@ -142,7 +262,7 @@ func (x TitleKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TitleKind.Descriptor instead.
 func (TitleKind) EnumDescriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{1}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{3}
 }
 
 type AvailabilityState int32
@@ -178,11 +298,11 @@ func (x AvailabilityState) String() string {
 }
 
 func (AvailabilityState) Descriptor() protoreflect.EnumDescriptor {
-	return file_abcmovies_library_v1_library_proto_enumTypes[2].Descriptor()
+	return file_abcmovies_library_v1_library_proto_enumTypes[4].Descriptor()
 }
 
 func (AvailabilityState) Type() protoreflect.EnumType {
-	return &file_abcmovies_library_v1_library_proto_enumTypes[2]
+	return &file_abcmovies_library_v1_library_proto_enumTypes[4]
 }
 
 func (x AvailabilityState) Number() protoreflect.EnumNumber {
@@ -191,7 +311,7 @@ func (x AvailabilityState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AvailabilityState.Descriptor instead.
 func (AvailabilityState) EnumDescriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{2}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{4}
 }
 
 // PasswordCredentials carries a username/password for source access. Input only.
@@ -556,6 +676,115 @@ func (*SyncSourceRequest_Password) isSyncSourceRequest_Credentials() {}
 
 func (*SyncSourceRequest_ApiKey) isSyncSourceRequest_Credentials() {}
 
+// SyncJob is the durable record of a background sync (safe, non-sensitive).
+type SyncJob struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	SourceId      string                 `protobuf:"bytes,2,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	State         SyncJobState           `protobuf:"varint,3,opt,name=state,proto3,enum=abcmovies.library.v1.SyncJobState" json:"state,omitempty"`
+	Phase         SyncJobPhase           `protobuf:"varint,4,opt,name=phase,proto3,enum=abcmovies.library.v1.SyncJobPhase" json:"phase,omitempty"`
+	Fetched       int32                  `protobuf:"varint,5,opt,name=fetched,proto3" json:"fetched,omitempty"` // items seen so far (including skipped)
+	Total         int32                  `protobuf:"varint,6,opt,name=total,proto3" json:"total,omitempty"`     // expected items; -1 when unknown
+	Detail        string                 `protobuf:"bytes,7,opt,name=detail,proto3" json:"detail,omitempty"`    // safe, actionable; never a secret
+	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncJob) Reset() {
+	*x = SyncJob{}
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncJob) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncJob) ProtoMessage() {}
+
+func (x *SyncJob) ProtoReflect() protoreflect.Message {
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncJob.ProtoReflect.Descriptor instead.
+func (*SyncJob) Descriptor() ([]byte, []int) {
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SyncJob) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+func (x *SyncJob) GetSourceId() string {
+	if x != nil {
+		return x.SourceId
+	}
+	return ""
+}
+
+func (x *SyncJob) GetState() SyncJobState {
+	if x != nil {
+		return x.State
+	}
+	return SyncJobState_SYNC_JOB_STATE_UNSPECIFIED
+}
+
+func (x *SyncJob) GetPhase() SyncJobPhase {
+	if x != nil {
+		return x.Phase
+	}
+	return SyncJobPhase_SYNC_JOB_PHASE_UNSPECIFIED
+}
+
+func (x *SyncJob) GetFetched() int32 {
+	if x != nil {
+		return x.Fetched
+	}
+	return 0
+}
+
+func (x *SyncJob) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *SyncJob) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *SyncJob) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *SyncJob) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
 type SyncSourceResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SourceId      string                 `protobuf:"bytes,1,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
@@ -567,7 +796,7 @@ type SyncSourceResponse struct {
 
 func (x *SyncSourceResponse) Reset() {
 	*x = SyncSourceResponse{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[4]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -579,7 +808,7 @@ func (x *SyncSourceResponse) String() string {
 func (*SyncSourceResponse) ProtoMessage() {}
 
 func (x *SyncSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[4]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -592,7 +821,7 @@ func (x *SyncSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncSourceResponse.ProtoReflect.Descriptor instead.
 func (*SyncSourceResponse) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{4}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SyncSourceResponse) GetSourceId() string {
@@ -616,6 +845,242 @@ func (x *SyncSourceResponse) GetState() *SourceSyncState {
 	return nil
 }
 
+type StartSyncResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *SyncJob               `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartSyncResponse) Reset() {
+	*x = StartSyncResponse{}
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartSyncResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartSyncResponse) ProtoMessage() {}
+
+func (x *StartSyncResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartSyncResponse.ProtoReflect.Descriptor instead.
+func (*StartSyncResponse) Descriptor() ([]byte, []int) {
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *StartSyncResponse) GetJob() *SyncJob {
+	if x != nil {
+		return x.Job
+	}
+	return nil
+}
+
+type GetSyncJobRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ActorUserId   string                 `protobuf:"bytes,1,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
+	JobId         string                 `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSyncJobRequest) Reset() {
+	*x = GetSyncJobRequest{}
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSyncJobRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSyncJobRequest) ProtoMessage() {}
+
+func (x *GetSyncJobRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSyncJobRequest.ProtoReflect.Descriptor instead.
+func (*GetSyncJobRequest) Descriptor() ([]byte, []int) {
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetSyncJobRequest) GetActorUserId() string {
+	if x != nil {
+		return x.ActorUserId
+	}
+	return ""
+}
+
+func (x *GetSyncJobRequest) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+type GetSyncJobResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *SyncJob               `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSyncJobResponse) Reset() {
+	*x = GetSyncJobResponse{}
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSyncJobResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSyncJobResponse) ProtoMessage() {}
+
+func (x *GetSyncJobResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSyncJobResponse.ProtoReflect.Descriptor instead.
+func (*GetSyncJobResponse) Descriptor() ([]byte, []int) {
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetSyncJobResponse) GetJob() *SyncJob {
+	if x != nil {
+		return x.Job
+	}
+	return nil
+}
+
+type CancelSyncJobRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ActorUserId   string                 `protobuf:"bytes,1,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
+	JobId         string                 `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelSyncJobRequest) Reset() {
+	*x = CancelSyncJobRequest{}
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelSyncJobRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelSyncJobRequest) ProtoMessage() {}
+
+func (x *CancelSyncJobRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelSyncJobRequest.ProtoReflect.Descriptor instead.
+func (*CancelSyncJobRequest) Descriptor() ([]byte, []int) {
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CancelSyncJobRequest) GetActorUserId() string {
+	if x != nil {
+		return x.ActorUserId
+	}
+	return ""
+}
+
+func (x *CancelSyncJobRequest) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+type CancelSyncJobResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Job           *SyncJob               `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelSyncJobResponse) Reset() {
+	*x = CancelSyncJobResponse{}
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelSyncJobResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelSyncJobResponse) ProtoMessage() {}
+
+func (x *CancelSyncJobResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelSyncJobResponse.ProtoReflect.Descriptor instead.
+func (*CancelSyncJobResponse) Descriptor() ([]byte, []int) {
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CancelSyncJobResponse) GetJob() *SyncJob {
+	if x != nil {
+		return x.Job
+	}
+	return nil
+}
+
 type ListTitlesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ActorUserId   string                 `protobuf:"bytes,1,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
@@ -627,7 +1092,7 @@ type ListTitlesRequest struct {
 
 func (x *ListTitlesRequest) Reset() {
 	*x = ListTitlesRequest{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[5]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -639,7 +1104,7 @@ func (x *ListTitlesRequest) String() string {
 func (*ListTitlesRequest) ProtoMessage() {}
 
 func (x *ListTitlesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[5]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -652,7 +1117,7 @@ func (x *ListTitlesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTitlesRequest.ProtoReflect.Descriptor instead.
 func (*ListTitlesRequest) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{5}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListTitlesRequest) GetActorUserId() string {
@@ -687,7 +1152,7 @@ type ListTitlesResponse struct {
 
 func (x *ListTitlesResponse) Reset() {
 	*x = ListTitlesResponse{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[6]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -699,7 +1164,7 @@ func (x *ListTitlesResponse) String() string {
 func (*ListTitlesResponse) ProtoMessage() {}
 
 func (x *ListTitlesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[6]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -712,7 +1177,7 @@ func (x *ListTitlesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTitlesResponse.ProtoReflect.Descriptor instead.
 func (*ListTitlesResponse) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{6}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListTitlesResponse) GetTitles() []*Title {
@@ -748,7 +1213,7 @@ type SearchTitlesRequest struct {
 
 func (x *SearchTitlesRequest) Reset() {
 	*x = SearchTitlesRequest{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[7]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -760,7 +1225,7 @@ func (x *SearchTitlesRequest) String() string {
 func (*SearchTitlesRequest) ProtoMessage() {}
 
 func (x *SearchTitlesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[7]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -773,7 +1238,7 @@ func (x *SearchTitlesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchTitlesRequest.ProtoReflect.Descriptor instead.
 func (*SearchTitlesRequest) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{7}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SearchTitlesRequest) GetActorUserId() string {
@@ -815,7 +1280,7 @@ type SearchTitlesResponse struct {
 
 func (x *SearchTitlesResponse) Reset() {
 	*x = SearchTitlesResponse{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[8]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -827,7 +1292,7 @@ func (x *SearchTitlesResponse) String() string {
 func (*SearchTitlesResponse) ProtoMessage() {}
 
 func (x *SearchTitlesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[8]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -840,7 +1305,7 @@ func (x *SearchTitlesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchTitlesResponse.ProtoReflect.Descriptor instead.
 func (*SearchTitlesResponse) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{8}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SearchTitlesResponse) GetTitles() []*Title {
@@ -874,7 +1339,7 @@ type GetTitleRequest struct {
 
 func (x *GetTitleRequest) Reset() {
 	*x = GetTitleRequest{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[9]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -886,7 +1351,7 @@ func (x *GetTitleRequest) String() string {
 func (*GetTitleRequest) ProtoMessage() {}
 
 func (x *GetTitleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[9]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -899,7 +1364,7 @@ func (x *GetTitleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTitleRequest.ProtoReflect.Descriptor instead.
 func (*GetTitleRequest) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{9}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetTitleRequest) GetActorUserId() string {
@@ -925,7 +1390,7 @@ type GetTitleResponse struct {
 
 func (x *GetTitleResponse) Reset() {
 	*x = GetTitleResponse{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[10]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -937,7 +1402,7 @@ func (x *GetTitleResponse) String() string {
 func (*GetTitleResponse) ProtoMessage() {}
 
 func (x *GetTitleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[10]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -950,7 +1415,7 @@ func (x *GetTitleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTitleResponse.ProtoReflect.Descriptor instead.
 func (*GetTitleResponse) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{10}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetTitleResponse) GetTitle() *Title {
@@ -975,7 +1440,7 @@ type CreatePlayTicketRequest struct {
 
 func (x *CreatePlayTicketRequest) Reset() {
 	*x = CreatePlayTicketRequest{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[11]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -987,7 +1452,7 @@ func (x *CreatePlayTicketRequest) String() string {
 func (*CreatePlayTicketRequest) ProtoMessage() {}
 
 func (x *CreatePlayTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[11]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1000,7 +1465,7 @@ func (x *CreatePlayTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePlayTicketRequest.ProtoReflect.Descriptor instead.
 func (*CreatePlayTicketRequest) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{11}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CreatePlayTicketRequest) GetActorUserId() string {
@@ -1068,7 +1533,7 @@ type CreatePlayTicketResponse struct {
 
 func (x *CreatePlayTicketResponse) Reset() {
 	*x = CreatePlayTicketResponse{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[12]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1080,7 +1545,7 @@ func (x *CreatePlayTicketResponse) String() string {
 func (*CreatePlayTicketResponse) ProtoMessage() {}
 
 func (x *CreatePlayTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[12]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1093,7 +1558,7 @@ func (x *CreatePlayTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePlayTicketResponse.ProtoReflect.Descriptor instead.
 func (*CreatePlayTicketResponse) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{12}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreatePlayTicketResponse) GetTicket() string {
@@ -1120,7 +1585,7 @@ type ResolvePlayTicketRequest struct {
 
 func (x *ResolvePlayTicketRequest) Reset() {
 	*x = ResolvePlayTicketRequest{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[13]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1132,7 +1597,7 @@ func (x *ResolvePlayTicketRequest) String() string {
 func (*ResolvePlayTicketRequest) ProtoMessage() {}
 
 func (x *ResolvePlayTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[13]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1145,7 +1610,7 @@ func (x *ResolvePlayTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvePlayTicketRequest.ProtoReflect.Descriptor instead.
 func (*ResolvePlayTicketRequest) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{13}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ResolvePlayTicketRequest) GetActorUserId() string {
@@ -1174,7 +1639,7 @@ type ResolvePlayTicketResponse struct {
 
 func (x *ResolvePlayTicketResponse) Reset() {
 	*x = ResolvePlayTicketResponse{}
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[14]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1186,7 +1651,7 @@ func (x *ResolvePlayTicketResponse) String() string {
 func (*ResolvePlayTicketResponse) ProtoMessage() {}
 
 func (x *ResolvePlayTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_abcmovies_library_v1_library_proto_msgTypes[14]
+	mi := &file_abcmovies_library_v1_library_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1199,7 +1664,7 @@ func (x *ResolvePlayTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvePlayTicketResponse.ProtoReflect.Descriptor instead.
 func (*ResolvePlayTicketResponse) Descriptor() ([]byte, []int) {
-	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{14}
+	return file_abcmovies_library_v1_library_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ResolvePlayTicketResponse) GetTitleId() string {
@@ -1265,11 +1730,35 @@ const file_abcmovies_library_v1_library_proto_rawDesc = "" +
 	"\tsource_id\x18\x02 \x01(\tR\bsourceId\x12G\n" +
 	"\bpassword\x18\x03 \x01(\v2).abcmovies.library.v1.PasswordCredentialsH\x00R\bpassword\x12\x19\n" +
 	"\aapi_key\x18\x04 \x01(\tH\x00R\x06apiKeyB\r\n" +
-	"\vcredentials\"\xab\x01\n" +
+	"\vcredentials\"\xef\x02\n" +
+	"\aSyncJob\x12\x15\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x1b\n" +
+	"\tsource_id\x18\x02 \x01(\tR\bsourceId\x128\n" +
+	"\x05state\x18\x03 \x01(\x0e2\".abcmovies.library.v1.SyncJobStateR\x05state\x128\n" +
+	"\x05phase\x18\x04 \x01(\x0e2\".abcmovies.library.v1.SyncJobPhaseR\x05phase\x12\x18\n" +
+	"\afetched\x18\x05 \x01(\x05R\afetched\x12\x14\n" +
+	"\x05total\x18\x06 \x01(\x05R\x05total\x12\x16\n" +
+	"\x06detail\x18\a \x01(\tR\x06detail\x129\n" +
+	"\n" +
+	"started_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xab\x01\n" +
 	"\x12SyncSourceResponse\x12\x1b\n" +
 	"\tsource_id\x18\x01 \x01(\tR\bsourceId\x12;\n" +
 	"\aoutcome\x18\x02 \x01(\x0e2!.abcmovies.library.v1.SyncOutcomeR\aoutcome\x12;\n" +
-	"\x05state\x18\x03 \x01(\v2%.abcmovies.library.v1.SourceSyncStateR\x05state\"e\n" +
+	"\x05state\x18\x03 \x01(\v2%.abcmovies.library.v1.SourceSyncStateR\x05state\"D\n" +
+	"\x11StartSyncResponse\x12/\n" +
+	"\x03job\x18\x01 \x01(\v2\x1d.abcmovies.library.v1.SyncJobR\x03job\"N\n" +
+	"\x11GetSyncJobRequest\x12\"\n" +
+	"\ractor_user_id\x18\x01 \x01(\tR\vactorUserId\x12\x15\n" +
+	"\x06job_id\x18\x02 \x01(\tR\x05jobId\"E\n" +
+	"\x12GetSyncJobResponse\x12/\n" +
+	"\x03job\x18\x01 \x01(\v2\x1d.abcmovies.library.v1.SyncJobR\x03job\"Q\n" +
+	"\x14CancelSyncJobRequest\x12\"\n" +
+	"\ractor_user_id\x18\x01 \x01(\tR\vactorUserId\x12\x15\n" +
+	"\x06job_id\x18\x02 \x01(\tR\x05jobId\"H\n" +
+	"\x15CancelSyncJobResponse\x12/\n" +
+	"\x03job\x18\x01 \x01(\v2\x1d.abcmovies.library.v1.SyncJobR\x03job\"e\n" +
 	"\x11ListTitlesRequest\x12\"\n" +
 	"\ractor_user_id\x18\x01 \x01(\tR\vactorUserId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x16\n" +
@@ -1320,7 +1809,21 @@ const file_abcmovies_library_v1_library_proto_rawDesc = "" +
 	"\x14SYNC_OUTCOME_SUCCESS\x10\x01\x12\x18\n" +
 	"\x14SYNC_OUTCOME_PARTIAL\x10\x02\x12\x17\n" +
 	"\x13SYNC_OUTCOME_FAILED\x10\x03\x12\x1c\n" +
-	"\x18SYNC_OUTCOME_INTERRUPTED\x10\x04*j\n" +
+	"\x18SYNC_OUTCOME_INTERRUPTED\x10\x04*\xdd\x01\n" +
+	"\fSyncJobState\x12\x1e\n" +
+	"\x1aSYNC_JOB_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16SYNC_JOB_STATE_RUNNING\x10\x01\x12\x1c\n" +
+	"\x18SYNC_JOB_STATE_SUCCEEDED\x10\x02\x12\x1a\n" +
+	"\x16SYNC_JOB_STATE_PARTIAL\x10\x03\x12\x19\n" +
+	"\x15SYNC_JOB_STATE_FAILED\x10\x04\x12\x1e\n" +
+	"\x1aSYNC_JOB_STATE_INTERRUPTED\x10\x05\x12\x1c\n" +
+	"\x18SYNC_JOB_STATE_CANCELLED\x10\x06*\x9f\x01\n" +
+	"\fSyncJobPhase\x12\x1e\n" +
+	"\x1aSYNC_JOB_PHASE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19SYNC_JOB_PHASE_CONNECTING\x10\x01\x12\x1b\n" +
+	"\x17SYNC_JOB_PHASE_FETCHING\x10\x02\x12\x1a\n" +
+	"\x16SYNC_JOB_PHASE_STORING\x10\x03\x12\x17\n" +
+	"\x13SYNC_JOB_PHASE_DONE\x10\x04*j\n" +
 	"\tTitleKind\x12\x1a\n" +
 	"\x16TITLE_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10TITLE_KIND_MOVIE\x10\x01\x12\x15\n" +
@@ -1329,7 +1832,7 @@ const file_abcmovies_library_v1_library_proto_rawDesc = "" +
 	"\x11AvailabilityState\x12\"\n" +
 	"\x1eAVAILABILITY_STATE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cAVAILABILITY_STATE_AVAILABLE\x10\x01\x12\"\n" +
-	"\x1eAVAILABILITY_STATE_UNAVAILABLE\x10\x022\xfd\x04\n" +
+	"\x1eAVAILABILITY_STATE_UNAVAILABLE\x10\x022\xa7\a\n" +
 	"\x0eLibraryService\x12_\n" +
 	"\n" +
 	"SyncSource\x12'.abcmovies.library.v1.SyncSourceRequest\x1a(.abcmovies.library.v1.SyncSourceResponse\x12_\n" +
@@ -1338,7 +1841,11 @@ const file_abcmovies_library_v1_library_proto_rawDesc = "" +
 	"\fSearchTitles\x12).abcmovies.library.v1.SearchTitlesRequest\x1a*.abcmovies.library.v1.SearchTitlesResponse\x12Y\n" +
 	"\bGetTitle\x12%.abcmovies.library.v1.GetTitleRequest\x1a&.abcmovies.library.v1.GetTitleResponse\x12q\n" +
 	"\x10CreatePlayTicket\x12-.abcmovies.library.v1.CreatePlayTicketRequest\x1a..abcmovies.library.v1.CreatePlayTicketResponse\x12t\n" +
-	"\x11ResolvePlayTicket\x12..abcmovies.library.v1.ResolvePlayTicketRequest\x1a/.abcmovies.library.v1.ResolvePlayTicketResponseBDZBgithub.com/Nem-git/ABCMovies/gen/go/abcmovies/library/v1;libraryv1b\x06proto3"
+	"\x11ResolvePlayTicket\x12..abcmovies.library.v1.ResolvePlayTicketRequest\x1a/.abcmovies.library.v1.ResolvePlayTicketResponse\x12]\n" +
+	"\tStartSync\x12'.abcmovies.library.v1.SyncSourceRequest\x1a'.abcmovies.library.v1.StartSyncResponse\x12_\n" +
+	"\n" +
+	"GetSyncJob\x12'.abcmovies.library.v1.GetSyncJobRequest\x1a(.abcmovies.library.v1.GetSyncJobResponse\x12h\n" +
+	"\rCancelSyncJob\x12*.abcmovies.library.v1.CancelSyncJobRequest\x1a+.abcmovies.library.v1.CancelSyncJobResponseBDZBgithub.com/Nem-git/ABCMovies/gen/go/abcmovies/library/v1;libraryv1b\x06proto3"
 
 var (
 	file_abcmovies_library_v1_library_proto_rawDescOnce sync.Once
@@ -1352,61 +1859,82 @@ func file_abcmovies_library_v1_library_proto_rawDescGZIP() []byte {
 	return file_abcmovies_library_v1_library_proto_rawDescData
 }
 
-var file_abcmovies_library_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_abcmovies_library_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_abcmovies_library_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_abcmovies_library_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_abcmovies_library_v1_library_proto_goTypes = []any{
 	(SyncOutcome)(0),                  // 0: abcmovies.library.v1.SyncOutcome
-	(TitleKind)(0),                    // 1: abcmovies.library.v1.TitleKind
-	(AvailabilityState)(0),            // 2: abcmovies.library.v1.AvailabilityState
-	(*PasswordCredentials)(nil),       // 3: abcmovies.library.v1.PasswordCredentials
-	(*SourceSyncState)(nil),           // 4: abcmovies.library.v1.SourceSyncState
-	(*Title)(nil),                     // 5: abcmovies.library.v1.Title
-	(*SyncSourceRequest)(nil),         // 6: abcmovies.library.v1.SyncSourceRequest
-	(*SyncSourceResponse)(nil),        // 7: abcmovies.library.v1.SyncSourceResponse
-	(*ListTitlesRequest)(nil),         // 8: abcmovies.library.v1.ListTitlesRequest
-	(*ListTitlesResponse)(nil),        // 9: abcmovies.library.v1.ListTitlesResponse
-	(*SearchTitlesRequest)(nil),       // 10: abcmovies.library.v1.SearchTitlesRequest
-	(*SearchTitlesResponse)(nil),      // 11: abcmovies.library.v1.SearchTitlesResponse
-	(*GetTitleRequest)(nil),           // 12: abcmovies.library.v1.GetTitleRequest
-	(*GetTitleResponse)(nil),          // 13: abcmovies.library.v1.GetTitleResponse
-	(*CreatePlayTicketRequest)(nil),   // 14: abcmovies.library.v1.CreatePlayTicketRequest
-	(*CreatePlayTicketResponse)(nil),  // 15: abcmovies.library.v1.CreatePlayTicketResponse
-	(*ResolvePlayTicketRequest)(nil),  // 16: abcmovies.library.v1.ResolvePlayTicketRequest
-	(*ResolvePlayTicketResponse)(nil), // 17: abcmovies.library.v1.ResolvePlayTicketResponse
-	(*timestamppb.Timestamp)(nil),     // 18: google.protobuf.Timestamp
+	(SyncJobState)(0),                 // 1: abcmovies.library.v1.SyncJobState
+	(SyncJobPhase)(0),                 // 2: abcmovies.library.v1.SyncJobPhase
+	(TitleKind)(0),                    // 3: abcmovies.library.v1.TitleKind
+	(AvailabilityState)(0),            // 4: abcmovies.library.v1.AvailabilityState
+	(*PasswordCredentials)(nil),       // 5: abcmovies.library.v1.PasswordCredentials
+	(*SourceSyncState)(nil),           // 6: abcmovies.library.v1.SourceSyncState
+	(*Title)(nil),                     // 7: abcmovies.library.v1.Title
+	(*SyncSourceRequest)(nil),         // 8: abcmovies.library.v1.SyncSourceRequest
+	(*SyncJob)(nil),                   // 9: abcmovies.library.v1.SyncJob
+	(*SyncSourceResponse)(nil),        // 10: abcmovies.library.v1.SyncSourceResponse
+	(*StartSyncResponse)(nil),         // 11: abcmovies.library.v1.StartSyncResponse
+	(*GetSyncJobRequest)(nil),         // 12: abcmovies.library.v1.GetSyncJobRequest
+	(*GetSyncJobResponse)(nil),        // 13: abcmovies.library.v1.GetSyncJobResponse
+	(*CancelSyncJobRequest)(nil),      // 14: abcmovies.library.v1.CancelSyncJobRequest
+	(*CancelSyncJobResponse)(nil),     // 15: abcmovies.library.v1.CancelSyncJobResponse
+	(*ListTitlesRequest)(nil),         // 16: abcmovies.library.v1.ListTitlesRequest
+	(*ListTitlesResponse)(nil),        // 17: abcmovies.library.v1.ListTitlesResponse
+	(*SearchTitlesRequest)(nil),       // 18: abcmovies.library.v1.SearchTitlesRequest
+	(*SearchTitlesResponse)(nil),      // 19: abcmovies.library.v1.SearchTitlesResponse
+	(*GetTitleRequest)(nil),           // 20: abcmovies.library.v1.GetTitleRequest
+	(*GetTitleResponse)(nil),          // 21: abcmovies.library.v1.GetTitleResponse
+	(*CreatePlayTicketRequest)(nil),   // 22: abcmovies.library.v1.CreatePlayTicketRequest
+	(*CreatePlayTicketResponse)(nil),  // 23: abcmovies.library.v1.CreatePlayTicketResponse
+	(*ResolvePlayTicketRequest)(nil),  // 24: abcmovies.library.v1.ResolvePlayTicketRequest
+	(*ResolvePlayTicketResponse)(nil), // 25: abcmovies.library.v1.ResolvePlayTicketResponse
+	(*timestamppb.Timestamp)(nil),     // 26: google.protobuf.Timestamp
 }
 var file_abcmovies_library_v1_library_proto_depIdxs = []int32{
 	0,  // 0: abcmovies.library.v1.SourceSyncState.last_outcome:type_name -> abcmovies.library.v1.SyncOutcome
-	18, // 1: abcmovies.library.v1.SourceSyncState.last_synced_at:type_name -> google.protobuf.Timestamp
-	1,  // 2: abcmovies.library.v1.Title.kind:type_name -> abcmovies.library.v1.TitleKind
-	2,  // 3: abcmovies.library.v1.Title.availability:type_name -> abcmovies.library.v1.AvailabilityState
-	3,  // 4: abcmovies.library.v1.SyncSourceRequest.password:type_name -> abcmovies.library.v1.PasswordCredentials
-	0,  // 5: abcmovies.library.v1.SyncSourceResponse.outcome:type_name -> abcmovies.library.v1.SyncOutcome
-	4,  // 6: abcmovies.library.v1.SyncSourceResponse.state:type_name -> abcmovies.library.v1.SourceSyncState
-	5,  // 7: abcmovies.library.v1.ListTitlesResponse.titles:type_name -> abcmovies.library.v1.Title
-	4,  // 8: abcmovies.library.v1.ListTitlesResponse.sync_states:type_name -> abcmovies.library.v1.SourceSyncState
-	5,  // 9: abcmovies.library.v1.SearchTitlesResponse.titles:type_name -> abcmovies.library.v1.Title
-	4,  // 10: abcmovies.library.v1.SearchTitlesResponse.sync_states:type_name -> abcmovies.library.v1.SourceSyncState
-	5,  // 11: abcmovies.library.v1.GetTitleResponse.title:type_name -> abcmovies.library.v1.Title
-	3,  // 12: abcmovies.library.v1.CreatePlayTicketRequest.password:type_name -> abcmovies.library.v1.PasswordCredentials
-	18, // 13: abcmovies.library.v1.CreatePlayTicketResponse.expires_at:type_name -> google.protobuf.Timestamp
-	6,  // 14: abcmovies.library.v1.LibraryService.SyncSource:input_type -> abcmovies.library.v1.SyncSourceRequest
-	8,  // 15: abcmovies.library.v1.LibraryService.ListTitles:input_type -> abcmovies.library.v1.ListTitlesRequest
-	10, // 16: abcmovies.library.v1.LibraryService.SearchTitles:input_type -> abcmovies.library.v1.SearchTitlesRequest
-	12, // 17: abcmovies.library.v1.LibraryService.GetTitle:input_type -> abcmovies.library.v1.GetTitleRequest
-	14, // 18: abcmovies.library.v1.LibraryService.CreatePlayTicket:input_type -> abcmovies.library.v1.CreatePlayTicketRequest
-	16, // 19: abcmovies.library.v1.LibraryService.ResolvePlayTicket:input_type -> abcmovies.library.v1.ResolvePlayTicketRequest
-	7,  // 20: abcmovies.library.v1.LibraryService.SyncSource:output_type -> abcmovies.library.v1.SyncSourceResponse
-	9,  // 21: abcmovies.library.v1.LibraryService.ListTitles:output_type -> abcmovies.library.v1.ListTitlesResponse
-	11, // 22: abcmovies.library.v1.LibraryService.SearchTitles:output_type -> abcmovies.library.v1.SearchTitlesResponse
-	13, // 23: abcmovies.library.v1.LibraryService.GetTitle:output_type -> abcmovies.library.v1.GetTitleResponse
-	15, // 24: abcmovies.library.v1.LibraryService.CreatePlayTicket:output_type -> abcmovies.library.v1.CreatePlayTicketResponse
-	17, // 25: abcmovies.library.v1.LibraryService.ResolvePlayTicket:output_type -> abcmovies.library.v1.ResolvePlayTicketResponse
-	20, // [20:26] is the sub-list for method output_type
-	14, // [14:20] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	26, // 1: abcmovies.library.v1.SourceSyncState.last_synced_at:type_name -> google.protobuf.Timestamp
+	3,  // 2: abcmovies.library.v1.Title.kind:type_name -> abcmovies.library.v1.TitleKind
+	4,  // 3: abcmovies.library.v1.Title.availability:type_name -> abcmovies.library.v1.AvailabilityState
+	5,  // 4: abcmovies.library.v1.SyncSourceRequest.password:type_name -> abcmovies.library.v1.PasswordCredentials
+	1,  // 5: abcmovies.library.v1.SyncJob.state:type_name -> abcmovies.library.v1.SyncJobState
+	2,  // 6: abcmovies.library.v1.SyncJob.phase:type_name -> abcmovies.library.v1.SyncJobPhase
+	26, // 7: abcmovies.library.v1.SyncJob.started_at:type_name -> google.protobuf.Timestamp
+	26, // 8: abcmovies.library.v1.SyncJob.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 9: abcmovies.library.v1.SyncSourceResponse.outcome:type_name -> abcmovies.library.v1.SyncOutcome
+	6,  // 10: abcmovies.library.v1.SyncSourceResponse.state:type_name -> abcmovies.library.v1.SourceSyncState
+	9,  // 11: abcmovies.library.v1.StartSyncResponse.job:type_name -> abcmovies.library.v1.SyncJob
+	9,  // 12: abcmovies.library.v1.GetSyncJobResponse.job:type_name -> abcmovies.library.v1.SyncJob
+	9,  // 13: abcmovies.library.v1.CancelSyncJobResponse.job:type_name -> abcmovies.library.v1.SyncJob
+	7,  // 14: abcmovies.library.v1.ListTitlesResponse.titles:type_name -> abcmovies.library.v1.Title
+	6,  // 15: abcmovies.library.v1.ListTitlesResponse.sync_states:type_name -> abcmovies.library.v1.SourceSyncState
+	7,  // 16: abcmovies.library.v1.SearchTitlesResponse.titles:type_name -> abcmovies.library.v1.Title
+	6,  // 17: abcmovies.library.v1.SearchTitlesResponse.sync_states:type_name -> abcmovies.library.v1.SourceSyncState
+	7,  // 18: abcmovies.library.v1.GetTitleResponse.title:type_name -> abcmovies.library.v1.Title
+	5,  // 19: abcmovies.library.v1.CreatePlayTicketRequest.password:type_name -> abcmovies.library.v1.PasswordCredentials
+	26, // 20: abcmovies.library.v1.CreatePlayTicketResponse.expires_at:type_name -> google.protobuf.Timestamp
+	8,  // 21: abcmovies.library.v1.LibraryService.SyncSource:input_type -> abcmovies.library.v1.SyncSourceRequest
+	16, // 22: abcmovies.library.v1.LibraryService.ListTitles:input_type -> abcmovies.library.v1.ListTitlesRequest
+	18, // 23: abcmovies.library.v1.LibraryService.SearchTitles:input_type -> abcmovies.library.v1.SearchTitlesRequest
+	20, // 24: abcmovies.library.v1.LibraryService.GetTitle:input_type -> abcmovies.library.v1.GetTitleRequest
+	22, // 25: abcmovies.library.v1.LibraryService.CreatePlayTicket:input_type -> abcmovies.library.v1.CreatePlayTicketRequest
+	24, // 26: abcmovies.library.v1.LibraryService.ResolvePlayTicket:input_type -> abcmovies.library.v1.ResolvePlayTicketRequest
+	8,  // 27: abcmovies.library.v1.LibraryService.StartSync:input_type -> abcmovies.library.v1.SyncSourceRequest
+	12, // 28: abcmovies.library.v1.LibraryService.GetSyncJob:input_type -> abcmovies.library.v1.GetSyncJobRequest
+	14, // 29: abcmovies.library.v1.LibraryService.CancelSyncJob:input_type -> abcmovies.library.v1.CancelSyncJobRequest
+	10, // 30: abcmovies.library.v1.LibraryService.SyncSource:output_type -> abcmovies.library.v1.SyncSourceResponse
+	17, // 31: abcmovies.library.v1.LibraryService.ListTitles:output_type -> abcmovies.library.v1.ListTitlesResponse
+	19, // 32: abcmovies.library.v1.LibraryService.SearchTitles:output_type -> abcmovies.library.v1.SearchTitlesResponse
+	21, // 33: abcmovies.library.v1.LibraryService.GetTitle:output_type -> abcmovies.library.v1.GetTitleResponse
+	23, // 34: abcmovies.library.v1.LibraryService.CreatePlayTicket:output_type -> abcmovies.library.v1.CreatePlayTicketResponse
+	25, // 35: abcmovies.library.v1.LibraryService.ResolvePlayTicket:output_type -> abcmovies.library.v1.ResolvePlayTicketResponse
+	11, // 36: abcmovies.library.v1.LibraryService.StartSync:output_type -> abcmovies.library.v1.StartSyncResponse
+	13, // 37: abcmovies.library.v1.LibraryService.GetSyncJob:output_type -> abcmovies.library.v1.GetSyncJobResponse
+	15, // 38: abcmovies.library.v1.LibraryService.CancelSyncJob:output_type -> abcmovies.library.v1.CancelSyncJobResponse
+	30, // [30:39] is the sub-list for method output_type
+	21, // [21:30] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_abcmovies_library_v1_library_proto_init() }
@@ -1418,7 +1946,7 @@ func file_abcmovies_library_v1_library_proto_init() {
 		(*SyncSourceRequest_Password)(nil),
 		(*SyncSourceRequest_ApiKey)(nil),
 	}
-	file_abcmovies_library_v1_library_proto_msgTypes[11].OneofWrappers = []any{
+	file_abcmovies_library_v1_library_proto_msgTypes[17].OneofWrappers = []any{
 		(*CreatePlayTicketRequest_Password)(nil),
 		(*CreatePlayTicketRequest_ApiKey)(nil),
 	}
@@ -1427,8 +1955,8 @@ func file_abcmovies_library_v1_library_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_abcmovies_library_v1_library_proto_rawDesc), len(file_abcmovies_library_v1_library_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   15,
+			NumEnums:      5,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
