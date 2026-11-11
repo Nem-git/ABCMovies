@@ -33,10 +33,15 @@ type LibrarySnapshot struct {
 // FetchLibrary authenticates (transient credentials) and returns the source's
 // library titles. The token is held only in memory and is never returned.
 //
+// onProgress (optional, may be nil) is called after each page with the
+// running count of items seen (including skipped) and the expected total from
+// the upstream server (-1 until the first page reports it). It is a reporting
+// hook only — the fetch's control flow does not depend on it.
+//
 // Skipped items (empty name or ID) do not fail the fetch; the returned
 // snapshot reports how many were skipped. Any transport/auth failure returns
 // an error and no snapshot, so the caller does not apply partial data.
-func (c *Client) FetchLibrary(ctx context.Context, endpoint string, creds Credentials) (*LibrarySnapshot, *Error) {
+func (c *Client) FetchLibrary(ctx context.Context, endpoint string, creds Credentials, onProgress func(fetched, total int32)) (*LibrarySnapshot, *Error) {
 	endpoint, nerr := normalizeEndpoint(endpoint)
 	if nerr != nil {
 		return nil, nerr
@@ -77,6 +82,9 @@ func (c *Client) FetchLibrary(ctx context.Context, endpoint string, creds Creden
 			snapshot.Items = append(snapshot.Items, item)
 		}
 		fetched := len(snapshot.Items) + snapshot.Skipped
+		if onProgress != nil {
+			onProgress(int32(fetched), total)
+		}
 		done := total >= 0 && int64(fetched) >= int64(total)
 		if !done && len(result.Items) == 0 {
 			done = true

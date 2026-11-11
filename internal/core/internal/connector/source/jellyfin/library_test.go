@@ -74,7 +74,7 @@ func series(id, name string) string {
 
 func TestFetchLibraryPasswordAuth(t *testing.T) {
 	srv, seen := newLibraryServer(t, true, libraryPage{Items: []string{movie("jf-1", "Blade Runner", "1982"), series("jf-2", "Severance")}, Count: 2})
-	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{Password: &PasswordCredentials{Username: "admin", Password: "correct horse"}})
+	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{Password: &PasswordCredentials{Username: "admin", Password: "correct horse"}}, nil)
 	if err != nil {
 		t.Fatalf("FetchLibrary: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestFetchLibraryPasswordAuth(t *testing.T) {
 
 func TestFetchLibraryAPIKeyAuth(t *testing.T) {
 	srv, seen := newLibraryServer(t, false, libraryPage{Items: []string{movie("jf-1", "Blade Runner", "1982")}, Count: 1})
-	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{APIKey: "very-secret-key"})
+	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{APIKey: "very-secret-key"}, nil)
 	if err != nil {
 		t.Fatalf("FetchLibrary: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestFetchLibraryAPIKeyAuth(t *testing.T) {
 
 func TestFetchLibrarySkipsUnusableItems(t *testing.T) {
 	srv, _ := newLibraryServer(t, true, libraryPage{Items: []string{movie("jf-1", "Blade Runner", "1982"), `{"Id":"","Name":"Bad","Type":"Movie","ProductionYear":0}`, `{"Id":"jf-3","Name":"","Type":"Movie","ProductionYear":0}`}, Count: 3})
-	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{Password: &PasswordCredentials{Username: "admin", Password: "correct horse"}})
+	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{Password: &PasswordCredentials{Username: "admin", Password: "correct horse"}}, nil)
 	if err != nil {
 		t.Fatalf("FetchLibrary: %v", err)
 	}
@@ -119,7 +119,7 @@ func TestFetchLibraryPaginates(t *testing.T) {
 		libraryPage{Items: []string{movie("jf-1", "Blade Runner", "1982")}, Count: 2},
 		libraryPage{Items: []string{series("jf-2", "Severance")}, Count: 2},
 	)
-	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{Password: &PasswordCredentials{Username: "admin", Password: "correct horse"}})
+	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{Password: &PasswordCredentials{Username: "admin", Password: "correct horse"}}, nil)
 	if err != nil {
 		t.Fatalf("FetchLibrary: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestFetchLibraryPaginates(t *testing.T) {
 
 func TestFetchLibraryEmptyLibrary(t *testing.T) {
 	srv, _ := newLibraryServer(t, true, libraryPage{Items: nil, Count: 0})
-	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{Password: &PasswordCredentials{Username: "admin", Password: "correct horse"}})
+	snap, err := NewClient().FetchLibrary(context.Background(), srv.URL, Credentials{Password: &PasswordCredentials{Username: "admin", Password: "correct horse"}}, nil)
 	if err != nil {
 		t.Fatalf("FetchLibrary: %v", err)
 	}
